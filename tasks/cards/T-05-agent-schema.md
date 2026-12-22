@@ -3,15 +3,15 @@ id: T-05
 title: agent 数据库模型与迁移
 workstream: ai
 suggested_owner: ai-agent
-owner: unassigned
-status: todo
+owner: ai-agent
+status: review
 depends_on: [T-02]
 integrates_with: [T-10, T-11, T-12]
 ---
 
 # T-05 agent 数据库模型与迁移
 
-> 当前进展（2026-12-22）：`db/models.py`、`0002_agent_core_tables.py` 与模型元数据测试已落地；已在 PostgreSQL 16 上验证迁移和关键约束。演示种子位于 `database/seeds/`，不属于本卡迁移；真实 PostgreSQL 的自动化集成测试待补齐或接入 CI。
+> 当前进展（2026-12-22）：`db/models.py`、`0002_agent_core_tables.py`、模型元数据测试以及真实 PostgreSQL 的迁移/约束自动化测试已完成（测试使用独立 `agent_test` 与随机隔离 schema，命令见 `ai-agent/README.md`）。演示种子位于 `database/seeds/`，不属于本卡迁移。
 
 ## 目标
 
@@ -42,11 +42,11 @@ integrates_with: [T-10, T-11, T-12]
 
 ## 验收标准
 
-- [ ] 在空的 `agent` 数据库上执行 `alembic upgrade head` 成功；再执行不报错。
-- [ ] 迁移生成所有约定表、索引和约束；`alembic current` 显示当前版本。
-- [ ] 非法数据（例如 `shopping` 会话没有 `customer_id`、重复 `processed_events`、重复 `dedupe_key`）被数据库拒绝。
-- [ ] 测试不依赖外部 LLM；PostgreSQL 测试命令和替代方式写清楚。
-- [ ] 迁移与 ORM 没有混入业务逻辑或 API；演示数据另存于 `database/seeds/`；未修改参考项目。
+- [x] 在空的 `agent` 数据库上执行 `alembic upgrade head` 成功；再执行不报错。
+- [x] 迁移生成所有约定表、索引和约束；`alembic current` 显示当前版本。
+- [x] 非法数据（例如 `shopping` 会话没有 `customer_id`、重复 `processed_events`、重复 `dedupe_key`）被数据库拒绝。
+- [x] 测试不依赖外部 LLM；PostgreSQL 测试命令和替代方式写清楚。
+- [x] 迁移与 ORM 没有混入业务逻辑或 API；演示数据另存于 `database/seeds/`；未修改参考项目。
 
 ## 依赖与协作
 

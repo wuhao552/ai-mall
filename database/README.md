@@ -11,7 +11,7 @@
 
 ## 当前状态
 
-- 双库迁移、`agent` 的 SQLAlchemy 2 ORM 模型和 14 张表的精简数据契约已落地；`commerce` 基线已用 Flyway CLI 在 PostgreSQL 16 上验证。
+- 双库迁移、`agent` 的 SQLAlchemy 2 ORM 模型和 14 张表的精简数据契约已落地；`commerce` 基线已用 Flyway CLI 在 PostgreSQL 16 上验证；T-05 已补真实 PostgreSQL 的 agent 迁移/约束自动化测试。
 - Spring Boot 启动时由 Flyway 校验/应用 `commerce` 迁移；T-04 已补齐真实 PostgreSQL 的迁移与约束测试（见下文“迁移与约束测试”）。
 - 演示种子 [`load_demo_data.py`](seeds/load_demo_data.py) 和 9 张商品图片已提前提供（后者带来源与授权记录）。
 - 已提供可直接导入的完整 SQL 快照 [`snapshots/commerce.sql`](snapshots/commerce.sql) 与 [`snapshots/agent.sql`](snapshots/agent.sql)，导入说明见 [`snapshots/README.md`](snapshots/README.md)。
@@ -97,6 +97,33 @@ cd ai-agent
 
 当前 head 为 `0002_agent_core_tables`。`0001_baseline` 是空基线，`0002` 创建 5 张表、检查约束和索引；再次 `upgrade head` 不会重复执行。
 
+### agent 迁移/约束测试（T-05）
+
+默认 `pytest` 不依赖 PostgreSQL；设置 `AGENT_TEST_DATABASE_URL` 后启用 `tests/test_agent_schema_postgres.py`。测试只连接独立测试库，在库内创建随机 `agent_it_<...>` schema，执行真实 `alembic upgrade head`（重复执行验证幂等）并检查 5 张表、主体绑定、JSONB 类型、部分唯一索引、去重键和事件主键，结束后只删除该随机 schema；不要指向 `agent` 业务库。
+
+1. 准备独立测试库（只建一次，不要在未检查的情况下删除已有库）：
+
+```bash
+psql -h <host> -p 5432 -U <admin-user> -d postgres -c "CREATE DATABASE agent_test;"
+```
+
+2. 设置测试连接（名称与根目录 `.env.example` 一致）：
+
+```text
+AGENT_TEST_DATABASE_URL=postgresql+psycopg://<user>:<url-encoded-password>@<host>:5432/agent_test
+```
+
+3. 在 `ai-agent/` 下运行：
+
+```bash
+cd ai-agent
+AGENT_TEST_DATABASE_URL='postgresql+psycopg://<user>:<url-encoded-password>@<host>:5432/agent_test' \
+  .venv/bin/pytest
+```
+
+- 明文测试连接只放在本地环境或 `.env`，不写入仓库、日志或提交记录。
+- 未设置变量时这 3 个真实 PostgreSQL 测试会显示为 skipped，其余默认测试仍可离线运行。
+
 ## 演示种子
 
 种子脚本读取 `commerce` 和 `agent` 目标库，先校验表已由迁移建立，再使用固定 UUID 和 `ON CONFLICT DO NOTHING` 写入；重复运行只会得到 `+0`。
@@ -124,7 +151,7 @@ ai-agent/.venv/bin/python database/seeds/load_demo_data.py \
 
 ## 商品图片
 
-- 图片文件位于 [`frontend/public/media/products/`](../frontend/public/media/products)，共 9 张；来源、作者、许可与演示商品对应关系见 [`IMAGE-CREDITS.md`](../frontend/public/media/products/IMAGE-CREDITS.md)。
+- 图片文件位于 [`frontend/apps/storefront/public/media/products/`](../frontend/apps/storefront/public/media/products)，共 9 张；来源、作者、许可与演示商品对应关系见 [`IMAGE-CREDITS.md`](../frontend/apps/storefront/public/media/products/IMAGE-CREDITS.md)。
 - 素材为 CC0 1.0 或公有领域；种子商品使用虚构品牌和名称，不依赖外网图片。
 - 数据库不存图片二进制，也不建图片表；`products.images` 只保存 `key`、`alt`、`width`、`height` 的有序 JSONB 数组，第一项为主图。后端按 key 输出 `/media/products/...` URL。
 - 当前演示直接由前端静态目录提供这些文件；商家上传和对象存储属于后续扩展，届时保持 `key` 形状不变。

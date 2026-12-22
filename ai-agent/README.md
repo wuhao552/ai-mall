@@ -2,7 +2,7 @@
 
 FastAPI + LangChain 的 Agent 服务，Python 包 `commerce_agent`，源码位于 `src/commerce_agent/`。它拥有 `agent` 数据库，未来负责导购与商家 Agent、会话运行时、记忆、主动引擎和离线评测。
 
-> 当前状态：已实现通用 AI 模块（供应商无关的 LangChain 模型适配层）、AI 服务基础运行时（配置、结构化日志、统一错误、健康检查、local 开发态主体与内部令牌依赖），以及 `agent` 库的 5 张核心表、SQLAlchemy ORM 模型和 Alembic 迁移。会话/SSE、导购与商家 Agent、工具、记忆和主动引擎的业务实现尚未完成；`/agent/v1` 与 `/internal/v1` 仅保留装配点和鉴权依赖。
+> 当前状态：已实现通用 AI 模块（供应商无关的 LangChain 模型适配层）、AI 服务基础运行时（配置、结构化日志、统一错误、健康检查、local 开发态主体与内部令牌依赖）、`agent` 库的 5 张核心表/SQLAlchemy ORM/Alembic 迁移及真实 PostgreSQL 迁移约束测试（T-05），以及共享安全护栏、主动触达策略原语和离线评测基线（T-14）。会话/SSE、导购与商家 Agent、工具适配、记忆持久化和主动引擎的业务实现尚未完成，属于 T-10/T-11/T-12/T-13；`/agent/v1` 与 `/internal/v1` 目前仅保留装配点和鉴权依赖。
 
 ## 职责与边界
 
@@ -48,6 +48,23 @@ FastAPI + LangChain 的 Agent 服务，Python 包 `commerce_agent`，源码位�
 - `/internal/v1/**` 要求 `X-Internal-Token` 并只接受 `INTERNAL_AGENT_TOKEN`（Spring Boot → AI 方向）。比较使用恒定时间比较。
 - `/agent/v1/**` 与 `/internal/v1/**` 当前没有任何业务路由，未实现路径返回真实的 404 problem 响应，不伪造成功。
 
+### 安全护栏与主动触达策略（T-14）
+
+- `core/guardrails/` 提供跨 Agent 复用的确定性护栏：`fencing.py`（不可信内容清洗与固定 fence 隔离）、`tools.py`（代码白名单工具授权与递归主体参数拒绝）、`schema.py`（工具参数/输出 Pydantic schema 校验）、`display.py`（UI block 信封、URL 白名单和展示载荷校验）、`events.py`（SSE 事件与序列校验）、`grounding.py`（价格/库存等后端事实落地校验）和 `memory.py`（记忆写入安全基线）。
+- `core/policies.py` 提供 `ProactivePolicy` 策略原语：同意、退订、渠道、按主体时区的静默时段、频控、去重、动作过期和事实新鲜度；`evaluate` 按固定顺序返回带 `policy_version` 的结构化拒绝原因。默认策略为 `v1`、站内 `in_app`、本地时区 22:00–08:00 静默、24 小时内最多 3 次、事实最大年龄 24 小时，均可配置。
+- 日志脱敏由 `core/logging.py` 统一提供：`redact_secrets`、`redact_contact_info`、`redact_log_text` 和 `redact_log_payload`；结构化日志只输出白名单字段，不打印原始 prompt、工具原始参数、令牌或联系方式。
+- T-14 只提供组件和评测基线，不实现会话运行时、动作持久化、记忆提取或具体 Agent；详细接口、拒绝码与接入清单见 [`docs/safety.md`](../docs/safety.md)。
+
+### 离线评测（T-14）
+
+在 `ai-agent/` 下运行（不调用真实 LLM、不访问网络、不访问数据库）：
+
+```bash
+.venv/bin/python -m commerce_agent.evals
+```
+
+输出逐场景 `PASS/FAIL` 与 `N/M scenarios passed`，全部通过退出码为 `0`，任一失败为 `1`。当前 7 个场景覆盖提示注入、主体越权、审批绕过、记忆污染、虚构价格/库存、外部展示 URL 和合法 happy path。T-10/T-11/T-12/T-13 接入运行时后追加真实场景，T-17 复跑完整套件；场景契约与接入职责见 [`docs/safety.md`](../docs/safety.md) 第 4、6 节。
+
 ## 包结构
 
 ```text
@@ -62,6 +79,8 @@ src/commerce_agent/
 ├── core/
 │   ├── config.py           环境变量配置
 │   ├── logging.py          JSON 日志与脱敏
+│   ├── policies.py         主动触达策略原语
+│   ├── guardrails/         不可信内容/工具/schema/展示/SSE/落地/记忆护栏
 │   └── llm/                通用模型适配层
 ├── db/                     SQLAlchemy 引擎、声明式基类与 5 表 ORM 模型
 ├── clients/                待实现的 Spring Boot 内部 API 客户端
@@ -70,7 +89,7 @@ src/commerce_agent/
 ├── agents/                 待实现的导购/商家 Agent（skills/*/SKILL.md）
 ├── memory/                 待实现的记忆
 ├── proactive/              待实现的主动引擎
-└── evals/                  待实现的评测
+└── evals/                  离线评测框架、录制模型与安全场景
 ```
 
 ## 配置
@@ -87,6 +106,7 @@ cp ../.env.example .env
 |---|---|---|---|
 | `AGENT_ENV` | 否 | `local` | `local`、`staging` 或 `production`；只有 `local` 接受 demo 主体头 |
 | `AGENT_DATABASE_URL` | 是 | — | 必须使用 `postgresql+psycopg://`，包含数据库名 |
+| `AGENT_TEST_DATABASE_URL` | 否（仅真实 PostgreSQL 测试） | — | 独立 `agent_test` 测试库连接；未设置时迁移/约束测试自动跳过 |
 | `INTERNAL_BACKEND_TOKEN` | 是 | — | AI → Spring Boot 内部调用令牌；客户端尚未实现，当前仅校验配置 |
 | `INTERNAL_AGENT_TOKEN` | 是 | — | Spring Boot → AI 的 `X-Internal-Token` 校验令牌 |
 | `LLM_PROVIDER` | 否 | `anthropic` | 已注册的 provider；当前为 `anthropic`（Anthropic Messages 协议） |
@@ -150,17 +170,31 @@ alembic upgrade head --sql
 
 当前 head 为 `0002_agent_core_tables`：`0001_baseline` 为空基线，`0002` 创建 5 张表。字段与约束见 [`docs/domain-model.md`](../docs/domain-model.md)；演示数据由 [`database/seeds/load_demo_data.py`](../database/seeds/load_demo_data.py) 加载，见 [`database/README.md`](../database/README.md)。迁移一旦应用，只能追加，不得改写。
 
+真实 PostgreSQL 迁移/约束测试（T-05）需要独立的 `agent_test` 数据库；测试在随机隔离 schema 中执行两次 `alembic upgrade head` 并验证 5 张表、JSONB 类型、部分唯一索引、主体绑定、去重键和事件主键，结束时只删除该随机 schema，不读取或修改 `agent` 业务库：
+
+```bash
+# 一次性创建测试库（不要删除已有库）
+psql -h <host> -p 5432 -U <admin-user> -d postgres -c "CREATE DATABASE agent_test;"
+
+cd ai-agent
+AGENT_TEST_DATABASE_URL='postgresql+psycopg://<user>:<url-encoded-password>@<host>:5432/agent_test' \
+  .venv/bin/pytest tests/test_agent_schema_postgres.py
+```
+
+未设置 `AGENT_TEST_DATABASE_URL` 时，`tests/test_agent_schema_postgres.py` 的 3 个测试自动 skipped；默认测试仍不依赖 PostgreSQL。测试库准备与命令细节见 [`database/README.md`](../database/README.md)。
+
 ## 测试与质量检查
 
 ```bash
 pytest
 ruff check .
 ruff format --check .
+.venv/bin/python -m commerce_agent.evals
 ```
 
-测试使用 LangChain fake model、依赖替身和 fake 数据库，不调用真实 LLM、不访问网络、不依赖预先存在的 PostgreSQL。真实模型只用于手动冒烟与后续离线评测；数据库迁移与真实就绪检查应在具备 PostgreSQL 的环境中验证。
+测试使用 LangChain fake model、依赖替身、录制模型和 fake 数据库，不调用真实 LLM、不访问网络、默认不依赖预先存在的 PostgreSQL。真实模型只用于手动冒烟与后续评测扩展；真实 PostgreSQL 迁移/约束验证使用 `AGENT_TEST_DATABASE_URL` 运行，不使用 SQLite/内存库替代。
 
-`tests/test_db_models.py` 覆盖 5 张表、主体类型 CHECK、会话主体绑定、部分唯一索引、主动动作排期索引和“不单建 agent_runs/tool_calls”的元数据检查。需要数据库的迁移/约束验证必须连接真实 PostgreSQL，不能用 SQLite 或内存库替代。
+`tests/test_db_models.py` 覆盖 5 张表、主体类型 CHECK、会话主体绑定、部分唯一索引、主动动作排期索引和“不单建 agent_runs/tool_calls”的元数据检查；`tests/test_agent_schema_postgres.py` 在真实 PostgreSQL 上覆盖迁移幂等、表/约束/级联；T-14 的护栏、策略与评测测试覆盖 fencing、工具主体越权、schema、展示/URL、SSE、事实落地、记忆护栏、日志脱敏、策略边界/时区和离线评测退出码。
 
 ## 与文档的关系
 
@@ -168,13 +202,16 @@ ruff format --check .
 - [`docs/conventions.md`](../docs/conventions.md)
 - [`docs/domain-model.md`](../docs/domain-model.md)
 - [`docs/api-and-events.md`](../docs/api-and-events.md)
+- [`docs/safety.md`](../docs/safety.md)
 - [`docs/reference-mapping.md`](../docs/reference-mapping.md)
 
 参考项目 `参考项目-commerce-agents/` 仅作为只读设计参考，不修改、不参与构建。
 
 ## 已知限制与后续衔接
 
-- `agent` 库表已建立，但会话/消息/SSE、Agent 提示词与技能、工具、记忆和主动引擎的运行逻辑尚未实现，属于 T-10 及之后任务。
+- T-05 的 `agent` 库表和真实 PostgreSQL 迁移/约束测试已完成；会话/消息/SSE、Agent 提示词与技能、工具运行时、记忆和主动引擎的业务实现尚未完成，属于 T-10/T-11/T-12/T-13。
+- T-14 提供共享护栏、策略原语和离线评测基线；实际运行时尚未接入，工具注册表、主动动作持久化、记忆抽取/白名单/删除等功能由 T-10/T-11/T-12/T-13 实现并扩展场景。`MemoryWriteGuard` 是写入安全基线，T-11 必须在其上扩展；`ProactivePolicy` 默认参数由 T-12/T-13 按需配置，但不得绕过拒绝原因。
+- T-05 真实 PostgreSQL 测试需要独立 `agent_test` 与 `AGENT_TEST_DATABASE_URL`；未配置时默认跳过，T-17 最终验收需显式运行。
 - local 身份目前只解析请求头，不校验主体是否存在于 `customers` / `merchants` 表；主体存在性与角色校验由 T-07 补齐。
 - 当前仅注册 `anthropic` 协议适配器；切换其他协议需新增适配器。
 - 非 local 环境没有正式认证实现，受保护请求一律被拒绝，生产认证前不得公网部署。

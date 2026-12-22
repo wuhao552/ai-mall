@@ -32,9 +32,8 @@ build/
 
 # Node
 node_modules/
-frontend/dist/
-frontend/.vite/
-frontend/coverage/
+.vite/
+coverage/
 *.tsbuildinfo
 pnpm-debug.log*
 

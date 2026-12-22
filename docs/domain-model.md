@@ -54,7 +54,7 @@
 
 - 数据库只保存相对 `key`，不存二进制、Large Object 或完整 URL。
 - 后端/API 用 `key` 生成 `/media/products/...` 形式的 `url` 后再返回；客户端不应自行拼接任意媒体地址。
-- 当前演示图片位于 `frontend/public/media/products/`，授权和来源记录在该目录的 `IMAGE-CREDITS.md`。
+- 当前演示图片位于 `frontend/apps/storefront/public/media/products/`，授权和来源记录在该目录的 `IMAGE-CREDITS.md`。
 - 后续接入商家媒体上传时仍保持 `key` 字段和图片顺序语义，可换成对象存储。
 - 商品接口不再使用单个 `image_url` 字段。
 

@@ -1,6 +1,6 @@
 # 与参考项目的对应关系
 
-[`参考项目-commerce-agents/`](../参考项目-commerce-agents/README.md) 是 Anthropic 的公开 commerce agents 参考实现：导购 Agent 和商家 Agent 共用一套领域无关机制，既可在 Messages API 上运行，也可在 Claude Agent SDK 与 Managed Agents 上运行。本项目采用它的角色划分与安全思想，但技术栈改为 Spring Boot + Python/LangChain + PostgreSQL + React。
+[`参考项目-commerce-agents/`](../参考项目-commerce-agents/README.md) 是 Anthropic 的公开 commerce agents 参考实现：导购 Agent 和商家 Agent 共用一套领域无关机制，既可在 Messages API 上运行，也可在 Claude Agent SDK 与 Managed Agents 上运行。本项目采用它的角色划分与安全思想，但技术栈改为 Spring Boot + Python/LangChain + PostgreSQL + React。参考项目是灵感来源而不是实现上限；本项目允许在不违反硬性边界和版本化契约的前提下，探索不同于参考实现的方案。
 
 参考项目只读，不参与构建。我们不会复制它的 ACME 品牌、商品数据或示例页面；若后续复制任何代码或素材，需要遵守其 Apache-2.0 许可并保留版权声明。
 
@@ -13,8 +13,8 @@
 | `merchant-agent/core/` 与 `merchant-agent/skills/` | `ai-agent/src/commerce_agent/agents/merchant/` | 商家运营技能、提示词与工具；写操作只创建变更 |
 | `ShoppingAgent` / `MerchantAgent` 的 Messages API 运行时 | `ai-agent/src/commerce_agent/services/` 与会话 API | FastAPI 上的 LangChain 回合、SSE、持久化与工具循环 |
 | `StorefrontBackend` / `MerchantBackend` 接口 | `backend/**/application` 服务 + `/internal/v1` API + `ai-agent/src/commerce_agent/clients/` | 用 HTTP 契约代替 Python 进程内接口；业务规则仍在后端 |
-| `examples/demo_common/` 和 `examples/retail/` | `backend` 的演示域、`database/seeds/`、T-17 的演示脚本 | 用 PostgreSQL 种子数据和 Vite 页面重建单一演示场景 |
-| `examples/*/storefront-web/`、`merchant-web/`（Next.js） | `frontend/src/features/storefront/`、`frontend/src/features/merchant/`（Vite） | 一个 SPA 的两个功能区 |
+| `examples/demo_common/` 和 `examples/retail/` | `backend` 的演示域、`database/seeds/`、T-17 的演示脚本 | 用 PostgreSQL 种子数据和 Vite 双应用重建单一演示场景 |
+| `examples/*/storefront-web/`、`merchant-web/`（Next.js）与 `examples/web-shared/` | `frontend/apps/storefront/`、`frontend/apps/merchant/`（Vite）与 `frontend/packages/web-shared/` | 参考项目每个行业两个独立应用；本项目对应两个 Vite 应用和一个共享包 |
 | `*/managed-agents/`、MCP 服务器 | 首版不实现 | AI 服务通过自己的内部 HTTP 客户端访问业务系统 |
 | `commerce-common` 的 memory、presentation、execution、fencing | `ai-agent/src/commerce_agent/memory/`、`schemas/`、`core/`、`proactive/` | 保留“记忆校验、结构化展示、执行边界”等思想，实现方式按新架构设计 |
 | 各个垂直示例的技能与呈现扩展 | 首版聚焦零售/电商单一场景 | 旅游、电信、演出等垂直不在范围内 |
@@ -37,7 +37,7 @@
 | 业务存储 | 示例内存/JSON fixture 与 Python backend 接口 | Spring Boot + PostgreSQL 两个库 | 需要真实的关系数据、事务和审批执行 |
 | 商家写入 | 由宿主批准后应用 | 数据库中的 staged change + Spring Boot 审批事务与审计 | 明确持久化状态、并发与版本校验 |
 | 主动能力 | 参考实现以响应式为主，并带经营分析 delegate | 增加事件驱动的主动引擎、频控/同意/静默策略与站内动作 API | 本项目名称明确包含“主动式” |
-| 前端 | 多个 Next.js 应用 | 一个 Vite SPA，两个功能区和共享 API 客户端 | 降低首版构建和部署数量，方便统一布局与复用组件 |
+| 前端 | 每个行业两个独立 Next.js 应用 + web-shared | 两个独立 Vite 应用 + web-shared 共享包 | 保留消费者/商家独立构建与部署边界；共享 API/SSE 与基础组件，工具链改为 Vite |
 | 多商家 | 支持 marketplace 语义 | 首版单商家部署，保留 `merchant_id` 与作用域边界 | 先完成单商家闭环，避免多租户复杂度 |
 | 认证 | 示例无认证，由部署方负责 | 同样不作为首版重点，但明确使用仅限本地的 demo 主体并禁止公网部署 | 与参考项目一致，同时把安全边界写清楚 |
 

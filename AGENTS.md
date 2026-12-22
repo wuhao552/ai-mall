@@ -2,12 +2,19 @@
 
 本文件约束在本项目目录内执行任务的编码 Agent。用户或任务卡给出更具体要求时，以更具体的要求为准，但不得突破本文件的硬性边界。
 
+## 约束层级与接管模式
+
+- 本文件的“硬性边界”是不可协商的安全与数据边界。
+- 除硬性边界外，架构文档、开发规范、任务卡和 README 中的技术选型、首版范围、默认实现方式和推进顺序是**当前默认路线**，不是永久上限。
+- 当用户要求接管、重构或探索更优方案时，可以在不突破硬性边界、不破坏版本化契约的前提下提出替代方案；先记录原因、影响与迁移方式，更新相关文档和任务卡，再实施。
+- 任务卡是默认推进顺序，不是问题天花板。超出单张任务卡范围、或需要新增依赖/基础设施的改动，可在用户明确要求或确认后拆分为新任务；不要静默扩大范围。
+
 ## 开始任务前
 
 1. 阅读任务卡、[`docs/architecture.md`](docs/architecture.md)、[`docs/api-and-events.md`](docs/api-and-events.md) 中与任务相关的部分。
 2. 涉及数据模型时阅读 [`docs/domain-model.md`](docs/domain-model.md)；涉及约束和验收时阅读 [`docs/conventions.md`](docs/conventions.md)。
 3. 确认 `depends_on` 已经满足；若接口尚未冻结，先按契约写 mock，但要在交付中说明尚未联调的部分。
-4. 只改任务范围内的文件。任务之间共享的契约、数据模型或跨模块代码需要改动时，先更新文档并通知受影响的执行者。
+4. 默认只改任务范围内的文件；接管、重构或用户明确要求的跨任务改动，先说明范围与影响并更新相关文档/任务卡。任务之间共享的契约、数据模型或跨模块代码需要改动时，先更新文档并通知受影响的执行者。
 
 ## 硬性边界
 
@@ -24,10 +31,10 @@
 ## 工作约定
 
 - 中文用于文档、UI 文案和面向用户的错误消息；代码标识符、枚举、事件类型和日志字段用英文。
-- 后端遵循基础包 `com.proactivecommerce` 的按领域分包；AI 服务遵循 `src/commerce_agent/` 包结构；前端遵循 `src/features/` 按角色和功能分组。
+- 后端遵循基础包 `com.proactivecommerce` 的按领域分包；AI 服务遵循 `src/commerce_agent/` 包结构；前端是 pnpm workspace，遵循 `frontend/apps/<storefront|merchant>/src/features/` 按应用和功能分组，跨应用代码放在 `frontend/packages/web-shared/src/`。
 - 新增或修改 HTTP API、SSE 事件、领域事件或工具时，同步更新 [`docs/api-and-events.md`](docs/api-and-events.md)；新增数据表或改变约束时同步更新 [`docs/domain-model.md`](docs/domain-model.md)。变更需要版本兼容，破坏性变更先升级版本并在文档中说明。
 - 迁移文件一旦被共享环境应用，不要重写历史；只能新增迁移。后端使用 Flyway，AI 服务使用 Alembic。
-- 测试不得依赖真实 LLM。用 fake/recorded model、固定 fixture 和契约测试；真实模型只用于人工冒烟和评测。
+- 默认测试不得依赖真实 LLM。用 fake/recorded model、固定 fixture 和契约测试；真实模型只用于人工冒烟和评测，用户显式发起的模型探索/对比不进入 CI 必过项。
 - 没有创建或锁定的依赖文件不要凭猜测生成完整依赖树；先小范围确认版本、可安装、可测试，再写 README 的启动命令。
 - 完成后按任务卡逐条核对验收标准，并在交付说明中列出实际运行的命令和未完成项。
 

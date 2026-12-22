@@ -214,6 +214,8 @@ AI 服务使用 `AGENT_ENV` 标识运行环境；只有 `AGENT_ENV=local` 接受
 
 **SSE 响应**使用 `Content-Type: text/event-stream`，并设置 `Cache-Control: no-cache`、`X-Accel-Buffering: no`。每个事件包含 `event:` 和 JSON 格式的 `data:`；流结束前最后一条必须是 `turn_complete` 或 `error`。心跳使用注释行 `: keep-alive`。
 
+所有实际事件必须通过 T-14 `validate_sse_event` 校验数据 schema（`ui` 事件复用 `validate_ui_block`），整条序列通过 `validate_sse_sequence` 校验固定结尾；未知事件、额外字段或缺失终态会被拒绝。拒绝码和接入细节见 [`safety.md`](safety.md) 第 2.4、2.5 节。
+
 | 事件 | data 示例/字段 | 说明 |
 |---|---|---|
 | `text_delta` | `{ "delta": "..." }` | 文本增量 |
@@ -259,6 +261,8 @@ AI 服务使用 `AGENT_ENV` 标识运行环境；只有 `AGENT_ENV=local` 接受
 
 只允许模型通过服务端提供的展示工具引用已读取到的后端实体 ID；块中的名称、价格、库存、URL 等展示字段必须由服务端用最新事实补全，不能直接采用模型自行填写的内容。
 
+展示 block 在发送前必须通过 T-14 `validate_ui_block`（blockType 白名单、可选 payload schema、URL 白名单和额外字段拒绝）；服务端补全后还要用 `require_grounded_values` 校验金额、库存等关键事实，并用 `validate_display_url` 校验最终 URL。
+
 ### 3.2 主动动作与记忆
 
 | 方法与路径 | 用途与要点 |
@@ -270,6 +274,8 @@ AI 服务使用 `AGENT_ENV` 标识运行环境；只有 `AGENT_ENV=local` 接受
 | `DELETE /agent/v1/memories/{factId}` | 删除/失效一条记忆；幂等；不得影响其他主体 |
 
 主动动作是站内消息，不负责远端推送。商家和消费者使用同一个端点，返回内容由当前主体和会话角色限定。被策略门抑制的动作不会出现在列表中，但会保留在 AI 服务用于审计。
+
+主动动作在生成前和送达前都必须调用 T-14 `ProactivePolicy.evaluate`；策略默认值、可配置参数和稳定拒绝原因见 [`safety.md`](safety.md) 第 3 节。客户侧主动触达必须有明确同意；商家侧站内运营提醒不套用客户营销同意，但仍须检查商家通知开关、退订、频控、静默时段、去重、动作过期和事实新鲜度。
 
 ### 3.3 健康检查
 
@@ -318,6 +324,8 @@ AI 服务使用 `AGENT_ENV` 标识运行环境；只有 `AGENT_ENV=local` 接受
 - 商家展示：`present_change_preview`、`present_analytics_summary`、`present_inventory_summary`。
 
 工具入参不得包含可自由指定的 `customerId`/`merchantId` 作为主体切换开关；客户端在工具执行层从会话绑定注入主体。写工具必须支持幂等。任何工具失败都返回结构化错误，模型不得把失败包装成成功。
+
+工具执行前必须使用 T-14 `ToolAuthorizer` 校验代码注册表白名单并递归拒绝参数中的主体选择字段；工具参数和输出分别通过 `validate_tool_arguments`/`validate_tool_output`，模型输出通过 `validate_structured_output`；形成展示块前通过 `validate_ui_block`；日志使用 T-14 脱敏组件且不记录原始 prompt/工具参数。批准/拒绝与直接写商家数据的工具永不注册，详见 [`safety.md`](safety.md)。
 
 ## 5. Spring Boot → AI 服务的事件
 

@@ -17,7 +17,7 @@ integrates_with: [T-06, T-09, T-12, T-13]
 
 ## 范围
 
-- 在 T-03 的 SPA 中实现 `/merchant` 功能区：
+- 在 `frontend/apps/merchant`（T-03 创建的商家应用）中实现 `/merchant` 功能区：
   - `/merchant`：经营概览（时间范围、GMV、订单数、销量、低库存、待审批数、活跃促销/活动等）；显示指标定义与数据来源；
   - `/merchant/assistant`：商家 Agent 对话；
   - `/merchant/approvals`：待审批/历史变更列表与详情，展示目标当前快照和服务端计算的 diff；
@@ -53,7 +53,7 @@ integrates_with: [T-06, T-09, T-12, T-13]
 - storefront（T-15）。
 - 真实认证、多商家切换、员工角色/权限分层。
 - 后端业务逻辑、AI Agent、支付/结算。
-- 删除或改写 T-03 的公共组件契约（需先通知 T-15）。
+- 删除或改写 `web-shared` 的公共组件契约（需先通知 T-15）。
 
 ## 交付物
 
@@ -73,7 +73,7 @@ integrates_with: [T-06, T-09, T-12, T-13]
 
 - 开工依赖 T-03；可在真实 API 就绪前基于契约/mock 开发。
 - 联调依赖 T-06（商品/库存读取）、T-09（分析、变更、审批）、T-12（主动动作 API）、T-13（商家 Agent 与提醒）。
-- 与 T-15 共享 T-03 的组件与 API/SSE 客户端；公共组件语义变更需协调。
+- 与 T-15 共享 `frontend/packages/web-shared` 的组件与 API/SSE 客户端；公共组件语义变更需协调。
 - 与 T-09 对齐 diff/审批 DTO 和 409 语义；与 T-13 对齐展示块。
 
 ## 参考

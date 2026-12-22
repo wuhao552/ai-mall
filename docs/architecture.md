@@ -1,5 +1,7 @@
 # 架构设计
 
+> 约束层级：安全、权限和数据归属边界见 [`AGENTS.md`](../AGENTS.md) 与 [`safety.md`](safety.md)，不可绕过。本文的“首版范围”“关键设计决定”和具体技术选型是当前默认方案；接管、重构或新需求证明有必要时，可按 [`AGENTS.md`](../AGENTS.md) 的“约束层级与接管模式”更新本文并记录原因，而不是视为永久上限。
+
 ## 1. 目标与首版范围
 
 系统有两个使用面：
@@ -9,7 +11,7 @@
 
 首版按**单商家部署**实现（每次部署服务一个商家），但数据库、请求上下文和 API 保留 `merchantId`，以便未来扩展为多商家。首版的主动消息只在站内呈现：用户打开应用或前台轮询时看到，不发送邮件、短信或外部即时消息。
 
-不包含在首版的内容：
+首版暂不包含以下内容（属于后续可评估方向，不是永久排除）：
 
 - 真实支付、退款、发票、物流与履约；
 - 多商家 marketplace、租户隔离与商家入驻；
@@ -22,7 +24,7 @@
 
 ```text
                            浏览器
-                  React SPA（storefront / merchant）
+                  React 前端（storefront / merchant 双应用）
                        /api/*            /agent/*
                           │                  │
                           ▼                  ▼
@@ -46,14 +48,14 @@
                                              LLM 供应商
 ```
 
-两个服务各自拥有一个 PostgreSQL 数据库，不共享表、不互相直连数据库。同步交互使用内部 HTTP API，异步交互使用业务事件。前端使用同源路径：开发时由 Vite 代理 `/api` 和 `/agent`，生产时由 Nginx 路由。
+两个服务各自拥有一个 PostgreSQL 数据库，不共享表、不互相直连数据库。同步交互使用内部 HTTP API，异步交互使用业务事件。两个前端 Vite 应用都使用同源路径：开发时各自代理 `/api` 和 `/agent`；生产时由 Nginx 分别提供 `/`（storefront）、`/merchant`（merchant）并路由 `/api`、`/agent`。
 
 ## 3. 组件职责
 
-### 3.1 React SPA
+### 3.1 React 前端
 
-- 一个 Vite + React 应用，内部按使用面分为 `src/features/storefront/` 与 `src/features/merchant/`。
-- storefront 路径以 `/` 开始；merchant console 以 `/merchant` 开始。
+- `frontend/` 是 pnpm workspace：`apps/storefront/` 与 `apps/merchant/` 是两个独立 Vite + React 应用，`packages/web-shared/` 提供共享 API/SSE 客户端、类型、hooks、基础 UI 和组件。
+- storefront 路径以 `/` 开始；merchant console 以 `/merchant` 开始（merchant 应用 Vite base 为 `/merchant/`，两个应用分别构建和部署）。
 - 渲染由 Spring Boot 或 AI 服务返回的结构化 UI payload（卡片、比较表、购物车更新、待审批变更预览），不解析或执行模型返回的 HTML/JavaScript。
 - 使用 SSE 接收 Agent 的流式回复；历史消息和主动动作通过普通 HTTP API 读取。
 - 服务端是价格、购物车、订单和审批状态的唯一事实源；前端只做展示和交互，不复制业务计算。
@@ -171,17 +173,22 @@
 本地开发：
 
 ```text
-Vite dev server :5173
+Vite storefront :5173
   /api/*    -> http://localhost:8080
   /agent/*  -> http://localhost:8000
-Spring Boot    :8080  -> PostgreSQL commerce
-FastAPI        :8000  -> PostgreSQL agent
-PostgreSQL     :5432
+Vite merchant   :5174  (base /merchant/)
+  /api/*    -> http://localhost:8080
+  /agent/*  -> http://localhost:8000
+Spring Boot     :8080  -> PostgreSQL commerce
+FastAPI         :8000  -> PostgreSQL agent
+PostgreSQL      :5432
 ```
 
-生产化方向：三个应用分别构建，Nginx 在前端与 API 之间路由 `/api` 和 `/agent`；内部接口不暴露到公网；数据库使用独立账号；密钥由部署环境注入。演示数据来自 [`database/seeds/`](../database/seeds)，Docker Compose 与初始化脚本由 T-17 提供。
+生产化方向：storefront、merchant 两个前端应用与两个服务分别构建；Nginx 把 `/` 路由到 storefront、`/merchant` 路由到 merchant，并代理 `/api`、`/agent`；内部接口不暴露到公网；数据库使用独立账号；密钥由部署环境注入。演示数据来自 [`database/seeds/`](../database/seeds)，Docker Compose 与初始化脚本由 T-17 提供。
 
-## 8. 关键设计决定
+## 8. 当前关键设计决定（可经设计决定更新）
+
+以下内容是当前默认技术路线；涉及安全、权限和数据归属的边界仍受 [`AGENTS.md`](../AGENTS.md) 与 [`safety.md`](safety.md) 约束。接管或重构需要改变时，先记录原因、影响与迁移方式并更新本文和相关契约。
 
 | 决定 | 原因 |
 |---|---|
@@ -191,4 +198,4 @@ PostgreSQL     :5432
 | UI 采用结构化 payload 而不是模型生成 HTML | 前端可校验、可测试，减少注入和渲染风险 |
 | 商家写操作统一 staged change | 把“建议”和“执行”分开，人工审批可审计 |
 | 主动触达使用确定性策略门 | 频控、同意、去重必须可测试，不能交给模型自由裁量 |
-| MVP 使用 SQL 搜索，不引入向量库 | 首版商品规模与演示场景不需要额外基础设施 |
+| MVP 默认使用 SQL 搜索；向量检索为后续评估方向 | 首版商品规模与演示场景不需要额外基础设施；需要时先更新架构与契约再引入 |
