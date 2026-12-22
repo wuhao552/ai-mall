@@ -12,6 +12,7 @@
 ## 当前状态
 
 - 双库迁移、`agent` 的 SQLAlchemy 2 ORM 模型和 14 张表的精简数据契约已落地；`commerce` 基线已用 Flyway CLI 在 PostgreSQL 16 上验证。
+- Spring Boot 启动时由 Flyway 校验/应用 `commerce` 迁移；T-04 已补齐真实 PostgreSQL 的迁移与约束测试（见下文“迁移与约束测试”）。
 - 演示种子 [`load_demo_data.py`](seeds/load_demo_data.py) 和 9 张商品图片已提前提供（后者带来源与授权记录）。
 - 已提供可直接导入的完整 SQL 快照 [`snapshots/commerce.sql`](snapshots/commerce.sql) 与 [`snapshots/agent.sql`](snapshots/agent.sql)，导入说明见 [`snapshots/README.md`](snapshots/README.md)。
 - `infra/postgres/init/`、Docker Compose、演示脚本和 CI 仍由 T-17 负责；业务 API 尚未实现，所以当前种子直接写库，并通过迁移里的 CHECK/唯一约束校验数据。
@@ -39,7 +40,7 @@ psql -h <host> -p 5432 -U <admin-user> -d postgres -c "CREATE DATABASE agent;"
 
 ### commerce（Flyway）
 
-在仓库根目录下，T-01 接入 Spring Boot 之前可用 Flyway CLI 应用基线；T-01 完成后，迁移应交给 Spring Boot 启动时的 Flyway 执行。不要同时运行两个迁移入口。
+迁移由 Spring Boot 启动时的 Flyway 自动校验并应用（`local` profile 使用应用数据源）；需要单独验证迁移时也可以在仓库根目录使用 Flyway CLI。不要同时运行两个迁移入口。
 
 ```bash
 FLYWAY_URL='jdbc:postgresql://<host>:5432/commerce' \
@@ -51,6 +52,36 @@ flyway migrate
 密码通过当前本地会话的 Flyway 配置或受支持的交互式/环境方式提供，不写进命令历史或仓库。首次执行会创建 `flyway_schema_history` 并应用 `V1__commerce_core.sql`；再次执行应显示没有新迁移。
 
 不要在未建立 Flyway 历史的情况下手工把 `V1__commerce_core.sql` 应用到将来还要由 Spring Boot 管理的数据库，否则会出现“非空 schema 没有迁移历史”的冲突。迁移一旦应用到共享环境，只能追加 `V2__...` 等新迁移。
+
+## 迁移与约束测试（backend）
+
+默认 `./mvnw test` 不启动数据库。真实 PostgreSQL 的迁移、约束和并发测试由 `postgres-it` Maven profile 运行，使用独立测试库（如 `commerce_test`）中的随机 schema，不读取或修改 `commerce`/`agent` 业务库。
+
+1. 准备独立测试库（只建一次；不要指向已有业务库）：
+
+```bash
+psql -h <host> -p 5432 -U <admin-user> -d postgres -c "CREATE DATABASE commerce_test;"
+```
+
+2. 在本机未入库的 `.env` 中设置以下变量（名称与根目录 `.env.example` 一致）：
+
+```text
+COMMERCE_TEST_DATABASE_URL=jdbc:postgresql://<host>:5432/commerce_test
+COMMERCE_TEST_DATABASE_USERNAME=<user>
+COMMERCE_TEST_DATABASE_PASSWORD=<password>
+```
+
+3. 从仓库根目录导出 `.env` 后运行：
+
+```bash
+cd backend
+set -a; . ../.env; set +a
+./mvnw verify -Ppostgres-it
+```
+
+- 每个集成测试在当前测试库创建一个随机 `it_<...>` schema，应用 classpath 中的 Flyway 迁移，验证重复迁移与校验、9 张业务表、索引与唯一键、默认值、唯一键/外键/CHECK、JSONB 结构、审批与营销约束、版本条件更新的并发单赢家，结束后删除该 schema。
+- 需要 PostgreSQL 16+；已在 PostgreSQL 18.3 上验证。没有 Docker 也能运行；不启用该 profile 时 `./mvnw test` 仍不需要数据库。
+- 集成测试由 Maven Failsafe 运行（如 `CommerceSchemaIT`、`CatalogInventoryIT`、`CustomerBehaviorOutboxIT`、`CartOrderPromotionIT`、`MerchantOperationsApprovalIT`，后续任务继续追加）；不要把它们改成 Surefire 默认测试，否则会破坏 T-01 的无数据库测试约束。每个测试类在 `commerce_test` 中创建自己的随机 schema 并在结束后删除。`CustomerBehaviorOutboxIT` 额外使用本地 stub HTTP server 验证 outbox 发布器，并需要已导出的 `INTERNAL_BACKEND_TOKEN` 与 `INTERNAL_AGENT_TOKEN`（均来自 `.env`）；`CartOrderPromotionIT` 与 `MerchantOperationsApprovalIT` 额外需要已导出的 `INTERNAL_BACKEND_TOKEN`。
 
 ### agent（Alembic）
 

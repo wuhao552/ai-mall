@@ -1,0 +1,7 @@
+# local profile：启用 demo 主体解析（由 @Profile("local") 的 bean 保证），
+# 并在结构化日志中标记运行环境。
+logging:
+  structured:
+    ecs:
+      service:
+        environment: local

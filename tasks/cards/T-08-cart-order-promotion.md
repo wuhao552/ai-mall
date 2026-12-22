@@ -3,8 +3,8 @@ id: T-08
 title: 购物车、订单与促销
 workstream: backend
 suggested_owner: backend-agent
-owner: unassigned
-status: todo
+owner: backend-agent
+status: review
 depends_on: [T-01, T-04, T-06, T-07]
 integrates_with: [T-09]
 ---
@@ -57,13 +57,13 @@ integrates_with: [T-09]
 
 ## 验收标准
 
-- [ ] 加购、改数量、删除和购物车金额计算正确；客户端传入的价格被忽略。
-- [ ] 结账交接只返回 URL，不创建订单、不扣库存、不发起支付。
-- [ ] 订单金额使用服务端价格和促销结果；订单明细以标题/规格/单价快照写入 `orders.items`；订单确认后库存原子扣减且购物车条目清空。
-- [ ] 并发购买最后一件商品不会超卖；幂等键重试不重复下单/扣库存；失败路径整体回滚。
-- [ ] `cart.updated`、`order.placed`、达到阈值的 `inventory.level.changed` 与业务写入在同一事务进入 outbox；`reason` 和最小载荷符合事件契约。
-- [ ] 促销规则与选择逻辑已写入文档，T-09 可直接复用校验。
-- [ ] 相关 PostgreSQL 测试和构建通过，README 给出实际命令。
+- [x] 加购、改数量、删除和购物车金额计算正确；客户端传入的价格被忽略。
+- [x] 结账交接只返回 URL，不创建订单、不扣库存、不发起支付。
+- [x] 订单金额使用服务端价格和促销结果；订单明细以标题/规格/单价快照写入 `orders.items`；订单确认后库存原子扣减且购物车条目清空。
+- [x] 并发购买最后一件商品不会超卖；幂等键重试不重复下单/扣库存；失败路径整体回滚。
+- [x] `cart.updated`、`order.placed`、达到阈值的 `inventory.level.changed` 与业务写入在同一事务进入 outbox；`reason` 和最小载荷符合事件契约。
+- [x] 促销规则与选择逻辑已写入文档，T-09 可直接复用校验。
+- [x] 相关 PostgreSQL 测试和构建通过，README 给出实际命令。
 
 ## 依赖与协作
 

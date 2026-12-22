@@ -1,0 +1,10 @@
+# test profile：当前默认测试不启动数据层自动配置；需要真实 PostgreSQL 的
+# 集成测试由后续任务显式配置数据源并决定是否运行迁移。
+logging:
+  structured:
+    ecs:
+      service:
+        environment: test
+  level:
+    root: WARN
+    com.proactivecommerce: INFO

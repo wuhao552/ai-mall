@@ -3,8 +3,8 @@ id: T-01
 title: Spring Boot 后端工程初始化
 workstream: backend
 suggested_owner: backend-agent
-owner: unassigned
-status: todo
+owner: backend-agent
+status: review
 depends_on: []
 integrates_with: []
 ---
@@ -41,12 +41,12 @@ integrates_with: []
 
 ## 验收标准
 
-- [ ] 在干净环境中 `./mvnw test` 通过，且不要求预先启动 PostgreSQL/Docker。
-- [ ] 配置好本地 PostgreSQL 后，以 `local` profile 启动成功；`/healthz`、Actuator health 和 `/v3/api-docs` 返回成功；`/readyz` 能反映数据库可用性。
-- [ ] 未知路径和参数校验失败返回 `application/problem+json`，包含稳定 `code` 和 `requestId`，不泄露堆栈。
-- [ ] ActorContext 单元测试覆盖：合法单一 demo 头、两个头同时出现、缺失、错误 UUID、非 local profile 不接受 demo 头。
-- [ ] 原始代码中没有硬编码密码、令牌或供应商密钥；README 列出的环境变量与 `.env.example` 一致。
-- [ ] 没有提前生成领域表或 AI 服务代码；没有修改参考项目。
+- [x] 在干净环境中 `./mvnw test` 通过，且不要求预先启动 PostgreSQL/Docker。
+- [x] 配置好本地 PostgreSQL 后，以 `local` profile 启动成功；`/healthz`、Actuator health 和 `/v3/api-docs` 返回成功；`/readyz` 能反映数据库可用性。
+- [x] 未知路径和参数校验失败返回 `application/problem+json`，包含稳定 `code` 和 `requestId`，不泄露堆栈。
+- [x] ActorContext 单元测试覆盖：合法单一 demo 头、两个头同时出现、缺失、错误 UUID、非 local profile 不接受 demo 头。
+- [x] 原始代码中没有硬编码密码、令牌或供应商密钥；README 列出的环境变量与 `.env.example` 一致。
+- [x] 没有提前生成领域表或 AI 服务代码；没有修改参考项目。
 
 ## 依赖与协作
 

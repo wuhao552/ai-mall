@@ -64,7 +64,7 @@
 - 商品分类是 `products.category` 文本；可浏览类目由在售商品的分类去重得到，没有独立类目表或类目 ID。
 - 商品、规格、营销项创建时从 `version = 1` 开始，任何受审批控制的修改都在同一事务中比较 `base_version` 并递增 `version`。
 - 购物车没有独立 `cartId`/`carts` 记录；当前购物车由该客户的 `cart_items` 集合表示，按 `customer_id` + `merchant_id` 定位。加购校验可售与库存，但不预占库存。
-- 订单确认时在一个事务中校验库存、扣减 `available_qty`、写入订单并清空对应购物车条目；失败时整体回滚。
+- 订单确认时在一个事务中校验库存、扣减 `available_qty`、写入订单并清空对应购物车条目；失败时整体回滚。同一客户相同 `Idempotency-Key` 的重试返回已有订单且不再次扣库存；订单创建使用数据库事务锁串行化同一幂等键和同一客户，并按规格 ID 固定顺序加锁库存行以避免死锁。
 - `orders.status` 只允许 `CREATED`/`CONFIRMED`/`CANCELLED`；首版确认后即 `CONFIRMED`。
 - `orders.items` 是下单时的不可变快照。当前条目结构：
 
@@ -95,10 +95,32 @@
   - `PERCENT_OFF`：`percentOff`（1–100）、可选 `minSubtotalMinor`、可选 `maxDiscountMinor`；
   - `FIXED_AMOUNT_OFF`：`amountOffMinor`、可选 `minSubtotalMinor`；
   - 活动使用 `kind=CAMPAIGN`，`rule` 可为空对象，展示文案放 `content`。
-  - 只有 `ACTIVE` 且在有效期内的促销参与计算；选择与舍入规则由 T-08 实现。
+  - 规则校验由 T-08 的 `PromotionRuleValidator` / `PromotionService.validateRule` 统一提供，T-09 的 `PROMOTION_UPSERT` 必须复用。规则为严格 allowlist：`PERCENT_OFF` 只允许 `type`/`percentOff`/`minSubtotalMinor`/`maxDiscountMinor`，`percentOff` 为 1–100 的整数；`FIXED_AMOUNT_OFF` 只允许 `type`/`amountOffMinor`/`minSubtotalMinor`，`amountOffMinor` 为正整数；`minSubtotalMinor >= 0`，`maxDiscountMinor > 0`；所有金额为最小货币单位整数，未知字段、缺失必填字段、非整数或越界值均返回 `VALIDATION_FAILED`。
+  - 只有 `kind=PROMOTION`、`status=ACTIVE` 且处于有效期内的促销参与计算。有效期判定为：`startsAt` 为空或 `startsAt <= now`，且 `endsAt` 为空或 `now < endsAt`（左闭右开，空边界开放）。`DRAFT`/`ENDED`/`CANCELLED`、未开始或已结束的促销不参与。
+  - 折扣计算：`PERCENT_OFF` 先判断 `subtotalMinor >= minSubtotalMinor`（缺省为 0），不满足则折扣为 0；否则按整数向下取整计算 `floor(subtotalMinor * percentOff / 100)`，再受 `maxDiscountMinor` 和小计限制。`FIXED_AMOUNT_OFF` 在满足门槛后取 `min(amountOffMinor, subtotalMinor)`。任何折扣不会超过小计；折扣为 0 的促销不应用。
+  - 选择规则：同一购物车只应用一个折扣金额最大的促销；折扣平手时选择 `endsAt` 更早者（`endsAt` 为 `null` 视为无限晚，输给任何有结束时间的促销），仍平手则选择 UUID 字符串字典序更小者。购物车和订单的 `subtotalMinor` 为各行 `unitPriceMinor * quantity` 之和，`discountMinor` 为选中促销折扣，`totalMinor = subtotalMinor - discountMinor`。
 - 店铺政策保存于 `merchants.policies`，首版只读；不提供绕过审批的商家直写策略接口。后续若允许编辑政策，必须扩展 `staged_changes.change_type` 并走人工审批。
 
-### 2.4 首版不做/预留
+### 2.4 变更 payload、审批与经营指标（T-09）
+
+- 五类变更的 `proposed_payload` 采用严格 allowlist（未知字段、缺失必填字段、错误类型或越界值均拒绝）：
+
+  | changeType | 允许字段 | 约束 |
+  |---|---|---|
+  | `PRODUCT_UPDATE` | `title`、`description`、`category`、`attributes`、`status` | 至少一个字段；`title`/`category` 非空；`status` 为 `DRAFT`/`ACTIVE`/`ARCHIVED` |
+  | `VARIANT_PRICE_UPDATE` | `priceMinor`、`currency` | 两者必填；`priceMinor >= 0` 整数；`currency` 为三位大写币种且必须等于商家币种 |
+  | `INVENTORY_ADJUST` | `availableQty`、`safetyStock` | 至少一个；绝对值，均 `>= 0` 整数 |
+  | `PROMOTION_UPSERT` | `name`、`status`、`startsAt`、`endsAt`、`rule`、`content` | `name`/`content`/`rule` 必填；`rule` 必须通过 T-08 `PromotionRuleValidator`；`status` 为 `DRAFT`/`ACTIVE`/`ENDED`/`CANCELLED`；同时提供时间时 `endsAt > startsAt` |
+  | `CAMPAIGN_UPSERT` | `name`、`status`、`startsAt`、`endsAt`、`rule`、`content` | `name`/`content` 必填；`rule` 省略/null 或必须是空对象；时间约束同上 |
+
+- 目标类型必须与 `changeType` 匹配：商品信息 → `PRODUCT`，价格/库存 → `PRODUCT_VARIANT`，促销/活动 → `MARKETING_ITEM`。商品、规格和已有营销项的变更必须提供 `targetId` 与正整数 `baseVersion`，创建时校验当前商家归属且目标当前版本等于 `baseVersion`；新建促销/活动必须省略 `targetId`/`baseVersion`。创建成功后目标版本变化不会自动更新 `staged_changes.base_version`，批准时再次比较，过期版本返回 `409 STALE_TARGET_VERSION` 并回滚。营销项新建/更新由 `MarketingAdminService` 执行，新建从 `version=1` 开始，更新在同一事务内校验 `baseVersion` 并递增版本。
+- `staged_changes` 由公开入口 `HUMAN` 或内部入口 `AGENT` 创建，初始且只能为 `PENDING`；`requested_by_id` 当前记录 merchant ID（尚无会话 ID 绑定）。单条变更的默认有效期为创建后 48 小时；到期后第一次决定尝试在同一事务内标记 `EXPIRED` 并返回 `409`，不修改目标；当前没有后台过期扫描，因此尚未尝试决定的过期记录在列表/详情中可能仍显示 `PENDING`，但绝不会被批准应用。
+- 批准/拒绝使用公开人工 merchant 端点，接受 `Idempotency-Key` 但决定幂等以行锁 + 状态为准：已 `APPLIED` 的再次批准、已 `REJECTED` 的再次拒绝返回当前详情且无第二次副作用；相反决定或对 `EXPIRED` 的决定返回冲突。审批行锁与目标应用服务的行锁/版本校验共同保证同一变更、同一目标并发下最多一个结果成功。
+- 批准事务内依次校验状态、到期和 `base_version`，调用 T-06/T-08 应用服务（商品更新、价格更新、库存调整、营销项 upsert）处理目标，写入 `decided_by`/`decided_at`/`applied_at`/`decision_note` 并置 `APPLIED`；拒绝只写 `decided_by`/`decided_at`/`decision_note` 并置 `REJECTED`。不存在直接编辑商品、价格、库存、促销、活动或店铺政策的 HTTP 接口，也不存在内部批准/拒绝端点。
+- 审批成功时事件与目标、版本、变更状态同事务写入 outbox：`price.changed`（价格或币种实际变化时）、`inventory.level.changed`（`availableQty`/`safetyStock` 实际变化时，`reason=INVENTORY_ADJUST`）、`promotion.activated`（`PROMOTION_UPSERT` 结果为 `ACTIVE` 时）。商品更新、活动 upsert、拒绝、过期、版本冲突和重复决定不写事件。
+- 经营分析口径：GMV、订单数、销量按 `[from,to)`（UTC，`orders.created_at`）内 `status=CONFIRMED` 的订单及其 `items` JSONB 快照确定性计算；无订单时销售指标为 0、商品表现为空数组。低库存规格数、待处理变更数、活跃促销/活动数是请求时刻的实时快照，不随 `from`/`to` 变化；低库存按全部规格的 `available_qty <= safety_stock` 计数，活跃促销/活动要求 `status=ACTIVE` 且处于有效期。指标定义随响应返回，指标不落固定表。
+
+### 2.5 首版不做/预留
 
 - 不建地址、支付、发货、退款、发票与评价表。
 - 不建类目树、图片表、购物车头表、订单明细表、审计日志表、独立促销/活动表。

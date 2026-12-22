@@ -3,8 +3,8 @@ id: T-07
 title: 客户、行为事件与 outbox
 workstream: backend
 suggested_owner: backend-agent
-owner: unassigned
-status: todo
+owner: backend-agent
+status: review
 depends_on: [T-01, T-04]
 integrates_with: [T-06, T-08, T-09, T-12]
 ---
@@ -45,13 +45,13 @@ integrates_with: [T-06, T-08, T-09, T-12]
 
 ## 验收标准
 
-- [ ] `/api/v1/events` 对相同 `eventId` 只保存一次；非法事件类型/属性返回校验错误；成功事件只落一条 `events` 记录，并由 outbox 发布器在同一事件行上推进状态。
-- [ ] `customers.proactive_opt_in` 默认未同意；只有当前客户能修改自己的同意；更新后对应的 `customer.consent.updated` 事件写入 `events` 并可由发布器处理。
-- [ ] outbox 发布器在 stub 服务返回 5xx/超时时不丢事件并按退避重试，成功时携带正确令牌；不会因重试生成新的 `eventId`。
-- [ ] 兴趣查询只返回指定规格对应商家的近期客户 ID；不暴露联系方式；接口权限不包含模型工具入口。
-- [ ] 本地 demo 主体存在性/角色校验生效；非 local profile 不接受 demo 头。
-- [ ] 相关测试通过（包含 PostgreSQL 约束/事务测试和 stub 集成测试），命令已写入 README。
-- [ ] 没有把 T-12 的触发规则写进本模块，也没有直接调用 LLM。
+- [x] `/api/v1/events` 对相同 `eventId` 只保存一次；非法事件类型/属性返回校验错误；成功事件只落一条 `events` 记录，并由 outbox 发布器在同一事件行上推进状态。
+- [x] `customers.proactive_opt_in` 默认未同意；只有当前客户能修改自己的同意；更新后对应的 `customer.consent.updated` 事件写入 `events` 并可由发布器处理。
+- [x] outbox 发布器在 stub 服务返回 5xx/超时时不丢事件并按退避重试，成功时携带正确令牌；不会因重试生成新的 `eventId`。
+- [x] 兴趣查询只返回指定规格对应商家的近期客户 ID；不暴露联系方式；接口权限不包含模型工具入口。
+- [x] 本地 demo 主体存在性/角色校验生效；非 local profile 不接受 demo 头。
+- [x] 相关测试通过（包含 PostgreSQL 约束/事务测试和 stub 集成测试），命令已写入 README。
+- [x] 没有把 T-12 的触发规则写进本模块，也没有直接调用 LLM。
 
 ## 依赖与协作
 

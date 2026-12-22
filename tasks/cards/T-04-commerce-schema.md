@@ -3,15 +3,15 @@ id: T-04
 title: commerce 数据库模型与迁移
 workstream: backend
 suggested_owner: backend-agent
-owner: unassigned
-status: todo
+owner: backend-agent
+status: review
 depends_on: [T-01]
 integrates_with: [T-06, T-08, T-09]
 ---
 
 # T-04 commerce 数据库模型与迁移
 
-> 当前进展（2026-12-22）：为配合精简模型的演示数据，`V1__commerce_core.sql` 已在 T-01 之前先行建立，并用 Flyway CLI 在 PostgreSQL 16 上应用验证。演示种子位于 `database/seeds/`，不属于本卡 DDL；Spring Boot 工程接入与正式迁移测试仍待 T-01 完成后收口。
+> 当前进展（2026-12-22）：`V1__commerce_core.sql` 为前序已建立基线，T-01 已将迁移接入 Spring Boot 启动时的 Flyway；本卡补齐了基于真实 PostgreSQL 的迁移/约束测试（`./mvnw verify -Ppostgres-it`）。演示种子位于 `database/seeds/`，不属于本卡 DDL。
 
 ## 目标
 
@@ -46,11 +46,11 @@ integrates_with: [T-06, T-08, T-09]
 
 ## 验收标准
 
-- [ ] 在空的 `commerce` 数据库上运行 Flyway 迁移成功；重复启动不报错。
-- [ ] 所有领域表、约束和索引与文档一致；抽查或自动化测试覆盖上述关键约束。
-- [ ] 违反唯一键、库存为负、无效外键、重复幂等键时数据库拒绝写入；合法写入成功。
-- [ ] 迁移测试可在干净环境重复运行；若本机无 Docker，README 给出使用本地 PostgreSQL 的等价命令。
-- [ ] 迁移 SQL 没有混入演示种子、AI 表或业务逻辑（种子另行存放）；未修改参考项目。
+- [x] 在空的 `commerce` 数据库上运行 Flyway 迁移成功；重复启动不报错。
+- [x] 所有领域表、约束和索引与文档一致；抽查或自动化测试覆盖上述关键约束。
+- [x] 违反唯一键、库存为负、无效外键、重复幂等键时数据库拒绝写入；合法写入成功。
+- [x] 迁移测试可在干净环境重复运行；若本机无 Docker，README 给出使用本地 PostgreSQL 的等价命令。
+- [x] 迁移 SQL 没有混入演示种子、AI 表或业务逻辑（种子另行存放）；未修改参考项目。
 
 ## 依赖与协作
 
