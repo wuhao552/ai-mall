@@ -4,12 +4,14 @@ title: 消费者端 storefront 界面
 workstream: frontend
 suggested_owner: frontend-agent
 owner: unassigned
-status: todo
+status: review
 depends_on: [T-03]
 integrates_with: [T-06, T-07, T-08, T-10, T-11, T-12]
 ---
 
 # T-15 消费者端 storefront 界面
+
+> 当前进展（2026-12-22）：全部页面、展示块、主动提醒、同意与记忆、行为事件和交互测试已完成，待评审。只在演示模式和 mock 测试下验证过；尚未与 Spring Boot 联调，AI 服务的对话、记忆、主动动作接口（T-10 至 T-12）尚不存在。 新增的 `shopping_plan` 清单块只有前端实现，需 T-10 把它加入 AI 服务白名单后才能真正下发。
 
 ## 目标
 

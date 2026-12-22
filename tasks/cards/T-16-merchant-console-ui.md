@@ -4,12 +4,14 @@ title: 商家 console 界面
 workstream: frontend
 suggested_owner: frontend-agent
 owner: unassigned
-status: todo
+status: review
 depends_on: [T-03]
 integrates_with: [T-06, T-09, T-12, T-13]
 ---
 
 # T-16 商家 console 界面
+
+> 当前进展（2026-12-22）：全部页面、审批流程、行内拟方案、`Ctrl+K`、展示块和交互测试已完成，待评审。只在演示模式和 mock 测试下验证过；尚未与 Spring Boot 联调，AI 服务的对话与主动动作接口（T-12、T-13）尚不存在。 改版后对话中的变更卡片除了引导到审批页，也可以直接打开同一个确认框；仍需人工二次确认并携带幂等键，不会自动审批。
 
 ## 目标
 

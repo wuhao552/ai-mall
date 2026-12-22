@@ -251,6 +251,7 @@ AI 服务使用 `AGENT_ENV` 标识运行环境；只有 `AGENT_ENV=local` 接受
 |---|---|---|
 | `product_cards` | 服务端补全的商品/规格摘要、图片 URL、价格、可售性、推荐理由 | 商品推荐 |
 | `product_comparison` | 后端补全的对齐属性、价格与差异 | 商品比较 |
+| `shopping_plan` | 分步骤的成套清单，商品与合计由后端补全 | 按场景和预算配齐（前端已支持，见下方说明） |
 | `order_summary` | 订单快照与状态 | 订单查询/客服 |
 | `checkout_handoff` | 已由服务端生成的 `checkoutUrl` 与购物车摘要 | 结账交接 |
 | `store_policy` | 政策类型、标题、原文 | 店铺政策问答 |
@@ -259,7 +260,26 @@ AI 服务使用 `AGENT_ENV` 标识运行环境；只有 `AGENT_ENV=local` 接受
 | `analytics_summary` | 时间范围、指标定义、数据 | 商家经营概览 |
 | `inventory_summary` | 规格、库存、安全库存、状态 | 商家库存概览 |
 
+展示块 payload 字段（前端基线，T-10/T-13 按此实现；类型定义见 `frontend/packages/web-shared/src/types/agent.ts` 的 `BlockPayloads`）：
+
+| blockType | payload |
+|---|---|
+| `product_cards` | `{ items: ProductCard[] }`；`ProductCard` 为 `{ productId, variantId, title, variantTitle, imageUrl, priceMinor, currency, available, reason? }` |
+| `product_comparison` | `{ items: ProductCard[], attributes: [{ label, values }] }`；`values` 与 `items` 按下标对应，缺失为 `null`，前端显示“未提供” |
+| `shopping_plan` | `{ title, intro?, steps: [{ label, detail?, item: ProductCard }], totalMinor, budgetMinor?, currency }`；`totalMinor` 由服务端计算，前端不求和 |
+| `order_summary` | `{ order }`，与 `GET /orders` 的单条订单一致 |
+| `checkout_handoff` | `{ checkoutUrl, cart }`；前端只跳转同源地址 |
+| `store_policy` | `{ type, title, body }` |
+| `cart_snapshot` | `{ cart }`，与 `GET /cart` 一致 |
+| `change_preview` | `{ change }`，与 `GET /merchant/changes/{id}` 一致 |
+| `analytics_summary` | `{ from, to, currency, metrics, definitions }`，与 `GET /merchant/analytics/overview` 同名字段一致 |
+| `inventory_summary` | `{ items }`，条目与 `GET /merchant/inventory` 一致 |
+
+payload 缺少必需字段时，前端用说明文字代替该块，其余内容照常显示。
+
 只允许模型通过服务端提供的展示工具引用已读取到的后端实体 ID；块中的名称、价格、库存、URL 等展示字段必须由服务端用最新事实补全，不能直接采用模型自行填写的内容。
+
+> `shopping_plan` 目前只有前端实现。AI 服务的 `ALLOWED_UI_BLOCK_TYPES`（`guardrails/display.py`）和 [`safety.md`](safety.md) 的白名单尚未包含它，T-10 实现导购展示工具时需要一并加入，否则会被 `validate_ui_block` 拒绝。
 
 展示 block 在发送前必须通过 T-14 `validate_ui_block`（blockType 白名单、可选 payload schema、URL 白名单和额外字段拒绝）；服务端补全后还要用 `require_grounded_values` 校验金额、库存等关键事实，并用 `validate_display_url` 校验最终 URL。
 
@@ -270,7 +290,7 @@ AI 服务使用 `AGENT_ENV` 标识运行环境；只有 `AGENT_ENV=local` 接受
 | `GET /agent/v1/proactive-actions` | 默认只返回当前主体 `DELIVERED` 且未过期的动作；返回 `items`、`nextCursor`；卡片包含 `id`、`triggerType`、`title`、`body`、`payload`、`deepLink`、`expiresAt` |
 | `POST /agent/v1/proactive-actions/{actionId}/ack` | 标记已读；幂等 |
 | `POST /agent/v1/proactive-actions/{actionId}/dismiss` | 标记忽略；幂等；不再在默认列表出现 |
-| `GET /agent/v1/memories` | 返回当前主体的可见记忆事实与来源摘要、过期时间 |
+| `GET /agent/v1/memories` | 返回当前主体的可见记忆事实与来源摘要、过期时间；`{ items, nextCursor }`，条目为 `{ id, factKey, value, confidence, sourceSummary, expiresAt, createdAt }` |
 | `DELETE /agent/v1/memories/{factId}` | 删除/失效一条记忆；幂等；不得影响其他主体 |
 
 主动动作是站内消息，不负责远端推送。商家和消费者使用同一个端点，返回内容由当前主体和会话角色限定。被策略门抑制的动作不会出现在列表中，但会保留在 AI 服务用于审计。

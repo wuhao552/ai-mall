@@ -3,7 +3,7 @@
 **Proactive Commerce**：一个面向消费者与商家的双角色电商智能体系统。消费者侧由导购 Agent 提供有依据的商品发现、比较、购物车与结账交接能力，并在合适的时机主动提醒；商家侧由运营 Agent 提供经营洞察，并在人工审批后执行商品、库存、促销与活动变更。
 
 > [!IMPORTANT]
-> 当前进度以各子项目 README 与任务卡为准。已实现、待评审：AI 服务基础（T-02）、通用 LangChain 模型适配层、agent 库模型（T-05）、共享安全护栏与评测基线（T-14），以及 Spring Boot 后端（T-01、T-04、T-06 至 T-09）；相关说明见 [`ai-agent/README.md`](ai-agent/README.md)、[`backend/README.md`](backend/README.md) 和 [`database/README.md`](database/README.md)。尚未完成：React 前端初始化与业务界面（T-03、T-15、T-16，见 [`frontend/README.md`](frontend/README.md)）、导购/商家 Agent 与主动引擎（T-10 至 T-13）以及最终集成（T-17）。双库迁移、14 张业务表、演示种子与可直接导入的 [SQL 快照](database/snapshots/README.md) 已落地。
+> 当前进度以各子项目 README 与任务卡为准。已实现、待评审：AI 服务基础（T-02）、通用 LangChain 模型适配层、agent 库模型（T-05）、共享安全护栏与评测基线（T-14），Spring Boot 后端（T-01、T-04、T-06 至 T-09），以及 React 双端界面（T-03、T-15、T-16，已用演示数据验证，尚未联调）；相关说明见 [`frontend/README.md`](frontend/README.md)、[`ai-agent/README.md`](ai-agent/README.md)、[`backend/README.md`](backend/README.md) 和 [`database/README.md`](database/README.md)。尚未完成：导购/商家 Agent 与主动引擎（T-10 至 T-13）以及最终集成（T-17）。双库迁移、14 张业务表、演示种子与可直接导入的 [SQL 快照](database/snapshots/README.md) 已落地。
 
 ## 技术栈与默认端口
 

@@ -1,0 +1,142 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "@fontsource-variable/instrument-sans";
+
+@source "../";
+
+/* 首版只有浅色。不让组件自带的 dark: 样式跟随系统深色模式生效。 */
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * 冷灰底、白色卡片、藏青文字与主按钮。陶土色 --ai 只给助手和需要拍板的审批用，
+ * 让人一眼分清哪些来自助手；其余颜色只表示状态，不作装饰。
+ */
+:root {
+  color-scheme: light;
+  /* 演示提示条的高度，吸顶元素据此让位。 */
+  --notice: 0px;
+  --ground: #f3f5f9;
+  --background: #ffffff;
+  --foreground: #1e2c4f;
+  --muted: #edf0f5;
+  --muted-foreground: #596579;
+  --border: #dfe3eb;
+  --input: #c5ccd9;
+  --ring: #1e2c4f;
+  --primary: #1e2c4f;
+  --primary-foreground: #ffffff;
+  --destructive: #c0232b;
+  --ai: #b4572f;
+  --ai-soft: #fbece4;
+  --brand: #f7a823;
+  --ok: #17784e;
+  --ok-soft: #e1f3ea;
+  --warn: #965a00;
+  --warn-soft: #fdf0d8;
+  --danger-soft: #fce9ea;
+  --info: #28659a;
+  --info-soft: #e4eff9;
+  --violet: #5f45c4;
+  --violet-soft: #eeeafc;
+  --radius: 0.75rem;
+  --elevation-card: 0 1px 2px rgb(30 44 79 / 0.05), 0 1px 1px rgb(30 44 79 / 0.03);
+  --elevation-float: 0 1px 2px rgb(30 44 79 / 0.06), 0 8px 24px -10px rgb(30 44 79 / 0.22);
+}
+
+:root:has([data-demo-notice]) {
+  --notice: 1.75rem;
+}
+
+@theme inline {
+  --color-ground: var(--ground);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--background);
+  --color-card-foreground: var(--foreground);
+  --color-popover: var(--background);
+  --color-popover-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-secondary: var(--muted);
+  --color-secondary-foreground: var(--foreground);
+  --color-accent: var(--muted);
+  --color-accent-foreground: var(--foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-destructive: var(--destructive);
+  --color-ai: var(--ai);
+  --color-ai-soft: var(--ai-soft);
+  --color-brand: var(--brand);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-danger-soft: var(--danger-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-violet: var(--violet);
+  --color-violet-soft: var(--violet-soft);
+  --shadow-card: var(--elevation-card);
+  --shadow-float: var(--elevation-float);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --font-sans:
+    "Instrument Sans Variable", "PingFang SC", "Noto Sans SC", "HarmonyOS Sans SC", "Microsoft YaHei",
+    sans-serif;
+}
+
+/* 回答还在生成时的占位与光标。 */
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+@utility shimmer {
+  background: linear-gradient(100deg, var(--muted) 35%, var(--background) 50%, var(--muted) 65%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+@utility no-scrollbar {
+  scrollbar-width: none;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+    scrollbar-gutter: stable;
+  }
+  body {
+    @apply bg-ground text-foreground font-sans text-[15px] leading-relaxed antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply leading-snug font-semibold text-balance;
+  }
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}

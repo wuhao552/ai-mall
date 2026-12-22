@@ -4,14 +4,14 @@ title: React 前端工程初始化
 workstream: frontend
 suggested_owner: frontend-agent
 owner: unassigned
-status: todo
+status: review
 depends_on: []
 integrates_with: [T-15, T-16]
 ---
 
 # T-03 React 前端工程初始化
 
-> 当前进展（2026-12-22）：`frontend/` 已按双应用工作区预留 `apps/storefront`、`apps/merchant`、`packages/web-shared` 目录及商品图片；工程配置、依赖和源码尚未生成，由本任务初始化。
+> 当前进展（2026-12-22）：双应用工作区、共享包、代理、API/SSE 客户端、lint/类型检查/测试/构建均已完成，待评审。根目录 `.env` 通过 Vite `envDir` 读取；新增可选变量 `VITE_MEDIA_TARGET`。
 
 ## 目标
 
