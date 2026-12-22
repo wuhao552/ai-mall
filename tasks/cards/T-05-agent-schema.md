@@ -11,17 +11,19 @@ integrates_with: [T-10, T-11, T-12]
 
 # T-05 agent 数据库模型与迁移
 
+> 当前进展（2026-12-22）：`db/models.py`、`0002_agent_core_tables.py` 与模型元数据测试已落地；已在 PostgreSQL 16 上验证迁移和关键约束。演示种子位于 `database/seeds/`，不属于本卡迁移；真实 PostgreSQL 的自动化集成测试待补齐或接入 CI。
+
 ## 目标
 
-在 `agent` 数据库建立会话、消息、运行、工具调用、记忆、主动动作和事件去重模型，为 T-10–T-13 提供持久化基础。
+在 `agent` 数据库建立会话、消息、记忆、主动动作和事件去重模型，为 T-10–T-13 提供持久化基础。
 
 ## 范围
 
 - 在 `ai-agent/src/commerce_agent/db/` 定义 SQLAlchemy 2 异步 ORM 模型和到 Alembic metadata 的接线。
 - 创建 Alembic 基线迁移，覆盖 [`docs/domain-model.md`](../../docs/domain-model.md) 的 `agent` 表：
-  `conversations`、`messages`、`agent_runs`、`tool_calls`、`memory_facts`、`proactive_actions`、`processed_events`。
-- 落实：UUID 主键、`TIMESTAMPTZ`、JSONB 字段；会话渠道与主体字段的约束；消息 `client_message_id` 在同会话内唯一（非空时）；主动动作 `dedupe_key` 唯一；`processed_events` 主键；记忆和动作的过期/状态字段。
-- 为会话查询、未读/已送达动作查询、事件去重、主体索引等添加必要索引。
+  `conversations`、`messages`、`memory_facts`、`proactive_actions`、`processed_events`。
+- 落实：UUID 主键、`TIMESTAMPTZ`、JSONB 字段；会话渠道与主体字段的约束；`messages.parts`/`meta` 类型约束；消息 `client_message_id` 在同会话内唯一（非空时）；主动动作 `dedupe_key` 唯一；`processed_events` 主键；同一主体 + 有效 `fact_key` 的记忆部分唯一；记忆和动作的过期/状态字段。
+- 为会话查询、动作列表与排期扫描、事件去重、主体索引等添加必要索引。
 - 使用 PostgreSQL 编写迁移/约束测试（容器或本地数据库均可）；验证关键唯一约束和主体绑定约束。
 - 如果实现需要调整字段，同步更新 [`docs/domain-model.md`](../../docs/domain-model.md)。
 
@@ -30,7 +32,7 @@ integrates_with: [T-10, T-11, T-12]
 - 会话 API、SSE、模型调用或工具执行（T-10）。
 - 记忆提取、校验与删除逻辑（T-11）。
 - 主动触发规则和动作服务（T-12）；商家 Agent（T-13）。
-- `commerce` 库、跨库外键、演示种子数据。
+- `commerce` 库、跨库外键、演示种子数据（演示种子已按用户要求另行提供）。
 
 ## 交付物
 
@@ -44,7 +46,7 @@ integrates_with: [T-10, T-11, T-12]
 - [ ] 迁移生成所有约定表、索引和约束；`alembic current` 显示当前版本。
 - [ ] 非法数据（例如 `shopping` 会话没有 `customer_id`、重复 `processed_events`、重复 `dedupe_key`）被数据库拒绝。
 - [ ] 测试不依赖外部 LLM；PostgreSQL 测试命令和替代方式写清楚。
-- [ ] 没有业务逻辑、API 或演示数据；未修改参考项目。
+- [ ] 迁移与 ORM 没有混入业务逻辑或 API；演示数据另存于 `database/seeds/`；未修改参考项目。
 
 ## 依赖与协作
 

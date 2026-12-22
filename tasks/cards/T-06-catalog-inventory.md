@@ -17,12 +17,12 @@ integrates_with: [T-07, T-08, T-09]
 
 ## 范围
 
-- JPA 实体/Repository、应用服务和 DTO，覆盖 `categories`、`products`、`product_variants`、`inventory`。
+- JPA 实体/Repository、应用服务和 DTO，覆盖 `products`、`product_variants` 及规格上的 `available_qty`/`safety_stock`；分类使用 `products.category` 文本，不建类目表或类目树。
 - 消费者读取 API：
-  - `GET /api/v1/catalog/products`（`q`、`categoryId`、`limit`、`cursor`）；
-  - `GET /api/v1/catalog/products/{productId}`（规格、价格、可售性和类目）；
-  - `GET /api/v1/catalog/categories`。
-  只返回可售商品；列表使用稳定排序和游标分页；搜索基于 PostgreSQL，不引入外部搜索引擎。
+  - `GET /api/v1/catalog/products`（`q`、`category`、`limit`、`cursor`）；
+  - `GET /api/v1/catalog/products/{productId}`（规格、图片、价格、可售性和分类）；
+  - `GET /api/v1/catalog/categories`（从在售商品的 `category` 文本去重；没有类目表或类目 ID）。
+  只返回可售商品；列表使用稳定排序和游标分页；搜索基于 PostgreSQL，不引入外部搜索引擎。商品读取 DTO 的 `images` 由 `products.images` 的 key 生成 `/media/products/...` URL，并返回 alt/width/height，不返回任意外部 URL。
 - 商家/内部读取：
   - `GET /api/v1/merchant/catalog/products`、`/api/v1/merchant/catalog/products/{productId}`、`GET /api/v1/merchant/inventory`；
   - 对应的 `/internal/v1/merchants/{merchantId}/catalog/products`、`/internal/v1/merchants/{merchantId}/inventory`，以及 `/internal/v1/catalog/products` 系列查询。
@@ -32,7 +32,7 @@ integrates_with: [T-07, T-08, T-09]
   - 订单确认所需的原子库存扣减；使用行锁或等价机制，返回扣减前后的可用量、安全库存与是否跨阈值；
   - 供审批执行调用的商品元数据、价格和库存调整方法，递增 `version` 并由调用方在同一事务中处理 outbox。
 - 把规格价格、可售性、库存阈值等业务校验放在领域/应用层；DTO 不暴露 JPA 实体，金额使用最小货币单位整数。
-- 测试：搜索过滤、分页、不可售商品隐藏、商家作用域、库存查询、非法参数；用 PostgreSQL 验证库存原子更新的并发安全。
+- 测试：搜索与分类文本过滤、分页、不可售商品隐藏、图片 key/URL 映射、商家作用域、库存查询、非法参数；用 PostgreSQL 验证库存原子更新的并发安全。
 - 同步更新 `backend/README.md` 中本模块的接口/命令说明；必要时更新 OpenAPI 描述。
 
 ## 不包含
@@ -51,7 +51,7 @@ integrates_with: [T-07, T-08, T-09]
 
 ## 验收标准
 
-- [ ] 消费者可以按关键词/类目分页查询，并得到规格、价格、库存可售性；不可售商品不出现在消费者结果中；游标翻页不重复、不漏项。
+- [ ] 消费者可以按关键词/分类文本分页查询，并得到规格、图片、价格、库存可售性；不可售商品不出现在消费者结果中；游标翻页不重复、不漏项。
 - [ ] 商家读取只能看到自己的数据；缺少/混用主体上下文时被拒绝。
 - [ ] 库存服务在并发扣减下不出现负库存或超卖；扣减应用服务可被 T-08 在同一事务中调用。
 - [ ] 商品/规格/库存的更新应用方法支持版本检查并递增版本；没有绕过审批的 HTTP 直写接口。

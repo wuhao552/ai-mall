@@ -2,7 +2,7 @@
 
 FastAPI + LangChain 的 Agent 服务，Python 包 `commerce_agent`，源码位于 `src/commerce_agent/`。它拥有 `agent` 数据库，未来负责导购与商家 Agent、会话运行时、记忆、主动引擎和离线评测。
 
-> 当前状态：已实现通用 AI 模块（供应商无关的 LangChain 模型适配层）和 AI 服务基础运行时（配置、结构化日志、统一错误、数据库/Alembic 基线、健康检查、local 开发态主体与内部令牌依赖）。会话/SSE、导购与商家 Agent、工具、业务数据表、记忆和主动引擎尚未实现；`/agent/v1` 与 `/internal/v1` 仅保留装配点和鉴权依赖。
+> 当前状态：已实现通用 AI 模块（供应商无关的 LangChain 模型适配层）、AI 服务基础运行时（配置、结构化日志、统一错误、健康检查、local 开发态主体与内部令牌依赖），以及 `agent` 库的 5 张核心表、SQLAlchemy ORM 模型和 Alembic 迁移。会话/SSE、导购与商家 Agent、工具、记忆和主动引擎的业务实现尚未完成；`/agent/v1` 与 `/internal/v1` 仅保留装配点和鉴权依赖。
 
 ## 职责与边界
 
@@ -39,7 +39,7 @@ FastAPI + LangChain 的 Agent 服务，Python 包 `commerce_agent`，源码位�
 - 统一错误响应使用 `application/problem+json`，包含 `type`、`title`、`status`、`detail`、`instance`、`code`，参数校验错误附加 `errors`。
 - 请求 ID 从 `X-Request-Id` 继承（仅接受 1–128 个字母、数字、`.`、`_`、`-`），缺失或非法时生成；响应头回传该 ID。
 - 日志为单行 JSON，至少包含 `timestamp`、`level`、`service`、`logger`、`message`，请求日志附带 `requestId`、`method`、`path`、`statusCode`、`durationMs`。不记录请求体、提示词、令牌或完整异常信息，并对误入日志的密钥形态做脱敏。
-- SQLAlchemy 2 异步引擎（`psycopg` 驱动）、`async_sessionmaker` 与 `get_db_session` FastAPI 依赖，以及 Alembic 基线。`0001_baseline` 不创建业务表，T-05 在此之后添加会话、消息、运行与记忆等表。
+- SQLAlchemy 2 异步引擎（`psycopg` 驱动）、`async_sessionmaker` 与 `get_db_session` FastAPI 依赖，以及 Alembic 基线和 `0002_agent_core_tables`。`0001_baseline` 不创建业务表；`0002` 创建 `conversations`、`messages`、`memory_facts`、`proactive_actions`、`processed_events` 五张表及其约束、索引，不单建 `agent_runs`/`tool_calls`。
 
 ### 身份与鉴权依赖
 
@@ -63,7 +63,7 @@ src/commerce_agent/
 │   ├── config.py           环境变量配置
 │   ├── logging.py          JSON 日志与脱敏
 │   └── llm/                通用模型适配层
-├── db/                     SQLAlchemy 引擎与声明式基类
+├── db/                     SQLAlchemy 引擎、声明式基类与 5 表 ORM 模型
 ├── clients/                待实现的 Spring Boot 内部 API 客户端
 ├── services/               待实现的会话运行时
 ├── schemas/                待实现的 Pydantic schema
@@ -148,7 +148,7 @@ alembic upgrade head
 alembic upgrade head --sql
 ```
 
-当前只有基线迁移，不包含任何业务表。T-05 负责添加 ORM 模型与业务迁移；不要改写已被共享环境应用的迁移。
+当前 head 为 `0002_agent_core_tables`：`0001_baseline` 为空基线，`0002` 创建 5 张表。字段与约束见 [`docs/domain-model.md`](../docs/domain-model.md)；演示数据由 [`database/seeds/load_demo_data.py`](../database/seeds/load_demo_data.py) 加载，见 [`database/README.md`](../database/README.md)。迁移一旦应用，只能追加，不得改写。
 
 ## 测试与质量检查
 
@@ -159,6 +159,8 @@ ruff format --check .
 ```
 
 测试使用 LangChain fake model、依赖替身和 fake 数据库，不调用真实 LLM、不访问网络、不依赖预先存在的 PostgreSQL。真实模型只用于手动冒烟与后续离线评测；数据库迁移与真实就绪检查应在具备 PostgreSQL 的环境中验证。
+
+`tests/test_db_models.py` 覆盖 5 张表、主体类型 CHECK、会话主体绑定、部分唯一索引、主动动作排期索引和“不单建 agent_runs/tool_calls”的元数据检查。需要数据库的迁移/约束验证必须连接真实 PostgreSQL，不能用 SQLite 或内存库替代。
 
 ## 与文档的关系
 
@@ -172,7 +174,7 @@ ruff format --check .
 
 ## 已知限制与后续衔接
 
-- 会话/消息/SSE、Agent 提示词与技能、工具调用、记忆和主动引擎尚未实现，属于 T-10 及之后任务。
+- `agent` 库表已建立，但会话/消息/SSE、Agent 提示词与技能、工具、记忆和主动引擎的运行逻辑尚未实现，属于 T-10 及之后任务。
 - local 身份目前只解析请求头，不校验主体是否存在于 `customers` / `merchants` 表；主体存在性与角色校验由 T-07 补齐。
 - 当前仅注册 `anthropic` 协议适配器；切换其他协议需新增适配器。
 - 非 local 环境没有正式认证实现，受保护请求一律被拒绝，生产认证前不得公网部署。

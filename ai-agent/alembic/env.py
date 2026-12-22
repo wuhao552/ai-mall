@@ -8,6 +8,7 @@ from alembic import context
 from sqlalchemy import create_engine, pool
 
 from commerce_agent.core.config import DatabaseSettings
+from commerce_agent.db import models  # noqa: F401 - 触发 ORM 模型注册到 Base.metadata
 from commerce_agent.db.base import Base
 
 config = context.config

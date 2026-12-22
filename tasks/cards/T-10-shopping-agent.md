@@ -19,7 +19,7 @@ integrates_with: [T-09, T-11]
 
 - 共享会话运行时（T-13 的商家 Agent 必须复用）：
   - `POST/GET /agent/v1/conversations`、消息历史和 `POST /agent/v1/conversations/{conversationId}/messages`；
-  - 主体绑定、会话隔离、消息/`parts`/`agent_runs`/`tool_calls` 持久化；
+  - 主体绑定、会话隔离、消息/`parts`/`meta` 持久化；回合和工具摘要写入 `messages.meta`，不再单建 `agent_runs`/`tool_calls` 表；
   - `clientMessageId` 去重，重复已完成消息返回 `DUPLICATE_CLIENT_MESSAGE`；
   - SSE 输出 [`docs/api-and-events.md`](../../docs/api-and-events.md) 定义的事件，最终事件为 `turn_complete` 或 `error`；
   - 请求超时、可取消、模型/工具失败映射、读取工具有限重试、写工具幂等；不把失败包装成成功。

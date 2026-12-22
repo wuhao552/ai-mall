@@ -3,7 +3,7 @@
 **Proactive Commerce**：一个面向消费者与商家的双角色电商智能体系统。消费者侧由导购 Agent 提供有依据的商品发现、比较、购物车与结账交接能力，并在合适的时机主动提醒；商家侧由运营 Agent 提供经营洞察，并在人工审批后执行商品、库存、促销与活动变更。
 
 > [!IMPORTANT]
-> 当前仓库仍在实现初期：目录、架构与契约文档、任务卡已经建立；AI 服务基础与通用 LangChain 模型适配层已实现（见 [`ai-agent/README.md`](ai-agent/README.md)），Spring Boot 后端、React 前端和各业务 Agent 仍为骨架。第一批可并行的任务为 [T-01](tasks/cards/T-01-backend-bootstrap.md)、[T-02](tasks/cards/T-02-ai-service-bootstrap.md)、[T-03](tasks/cards/T-03-frontend-bootstrap.md)。
+> 当前仓库仍在实现初期：目录、架构与契约文档、任务卡已经建立；AI 服务基础与通用 LangChain 模型适配层已实现（见 [`ai-agent/README.md`](ai-agent/README.md)），双库精简模型（14 张业务表）、Flyway/Alembic 迁移、可重复加载的演示种子和可直接导入的 [SQL 快照](database/snapshots/README.md)也已落地（见 [`database/README.md`](database/README.md) 与 [`docs/domain-model.md`](docs/domain-model.md)）；Spring Boot 后端、React 前端和各业务 Agent 仍为骨架。[T-01](tasks/cards/T-01-backend-bootstrap.md) 与 [T-03](tasks/cards/T-03-frontend-bootstrap.md) 尚未完成。
 
 ## 技术栈与默认端口
 
@@ -44,8 +44,8 @@
 ## 核心边界
 
 1. **Spring Boot 是业务事实源。** 商品、价格、库存、购物车、订单、促销、经营指标和审批都以它为准；AI 服务不直接访问 `commerce` 库。
-2. **AI 服务只通过内部 API 读写业务动作。** 导购和商家 Agent 的工具调用都落到 Spring Boot 的内部接口；AI 自己拥有 `agent` 库中的会话、运行、工具调用、记忆与主动动作记录。
-3. **商家变更必须人工审批。** Agent 只能创建 staged change（待审批变更），不能直接应用；批准动作由前端调用 Spring Boot 完成，并在事务中校验版本、写审计日志。
+2. **AI 服务只通过内部 API 读写业务动作。** 导购和商家 Agent 的工具调用都落到 Spring Boot 的内部接口；AI 自己拥有 `agent` 库中的会话、消息、记忆、主动动作与事件消费去重记录。
+3. **商家变更必须人工审批。** Agent 只能创建 staged change（待审批变更），不能直接应用；批准动作由前端调用 Spring Boot 完成，并在事务中校验版本、记录审批决定。
 4. **主动触达先过策略门。** 客户侧主动触达必须检查同意与退订，所有主动动作都要检查频控、静默时段、去重和时效性；商家侧站内运营提醒不套用客户营销同意，但同样受频控与审计约束。模型只能基于后端提供的事实组织内容。
 5. **结账只交接、不扣款。** 导购 Agent 的结账工具只返回结账页链接；支付不在首版范围内。
 6. **模型输出是建议，不是权限。** 权限、作用域、金额、库存和状态由服务端代码决定；模型生成的第三方商品文案只能作为被隔离的数据处理。

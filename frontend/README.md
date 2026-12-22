@@ -2,13 +2,14 @@
 
 React + TypeScript + Vite 的单页应用，采用 Tailwind CSS 与 shadcn/ui。一个应用包含两个功能区：消费者 storefront（`/`）与商家 console（`/merchant`）。
 
-> 当前状态：目录骨架，尚未生成 `package.json`、Vite 配置或组件源码。T-03 负责初始化，T-15/T-16 实现业务界面。
+> 当前状态：目录骨架，尚未生成 `package.json`、Vite 配置或组件源码（T-03 负责初始化，T-15/T-16 实现业务界面）。演示用的 9 张商品图片已先落在 `public/media/products/`，授权与来源见该目录的 `IMAGE-CREDITS.md`。
 
 ## 目录
 
 ```text
 frontend/
-├── public/                         静态资源（T-17 的本地演示图片也放在这里或子目录）
+├── public/
+│   └── media/products/            本地商品演示图片与 IMAGE-CREDITS.md
 └── src/
     ├── app/                        路由、providers、布局
     ├── components/ui/              shadcn/ui 生成的基础组件
@@ -41,6 +42,7 @@ frontend/
 ## 数据流
 
 - 浏览器只通过同源 `/api/*` 访问 Spring Boot，通过 `/agent/*` 访问 AI 服务；开发期由 Vite 代理，生产中由 Nginx 路由。
+- 商品图片由后端返回 `images[].url`（如 `/media/products/coffee-machine.webp`），前端从同源静态资源加载，不依赖外链或自行拼接路径。
 - 服务端是价格、购物车、订单和审批状态的事实源。前端不自行重算金额或库存，不假设 Agent 声称的变更已经生效。
 - SSE 只用于 Agent 流式事件；历史数据和待办通过普通 HTTP API 获取。
 - shadcn/ui 的 `src/components/ui/` 由 CLI 生成并维护；业务组件放在 `features/` 或 `components/shared/`。

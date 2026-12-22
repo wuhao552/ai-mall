@@ -1,100 +1,161 @@
 # 领域模型与数据归属
 
-本文是 T-04（`commerce` 库）和 T-05（`agent` 库）的初始数据契约。字段清单是实现基线；若任务中发现必须调整，先更新本文并在任务交付中说明影响。
+本文是当前数据库契约。经过 2026-12-22 的精简，数据库共 **14 张表**：13 张核心表和 1 张促销/活动表。
+
+- `commerce` 库：9 张表，其中 8 张核心表 + `marketing_items`。
+- `agent` 库：5 张核心表。
+- 迁移工具自身的 `flyway_schema_history`（commerce）和 `alembic_version`（agent）不计入这 14 张业务表。
+- 旧的 25 表方案已收口，简化对照见第 5 节。
 
 ## 1. 归属与通用约定
 
-- **Spring Boot 拥有 `commerce`**：商品、库存、客户、同意、购物车、订单、促销、活动、店铺政策、经营数据、待审批变更、审计、outbox。
-- **AI 服务拥有 `agent`**：会话、消息、Agent 运行、工具调用、记忆、主动动作、事件消费去重。
-- 两库之间没有外键，只保存对方实体的 UUID。
-- 主键统一使用 UUID，由应用生成；需要有序查询时同时依赖时间字段。
-- 时间使用 `TIMESTAMPTZ`，在应用层以 UTC 处理，API 使用 ISO 8601。
-- 金额使用最小货币单位整数（人民币为“分”），列名以 `_minor` 结尾；同时保存三位货币代码。禁止使用浮点数存金额。
-- 状态、类型等枚举使用英文大写下划线值；数据库约束和 API DTO 使用同一组值。
-- 每张业务表至少包含 `created_at`、`updated_at`；追加型表可以只保留 `created_at`/发生时间。
-- 软删除只在确有必要时使用；默认用状态或保留历史记录。
+- **Spring Boot 拥有 `commerce`**：商品、规格与库存、客户、购物车、订单、领域事件/outbox、待审批变更、营销项和店铺政策。
+- **AI 服务拥有 `agent`**：会话、消息、记忆、主动动作和事件消费去重。
+- 两个数据库之间**不建立外键**；只保存对方实体的 UUID。
+- 主键统一使用 UUID，由应用生成。
+- 时间使用 `TIMESTAMPTZ`，应用层按 UTC 处理，API 使用带 `Z` 的 ISO 8601。
+- 金额使用最小货币单位整数（人民币为“分”），列名以 `_minor` 结尾，同时保存三位货币代码。禁止用浮点数存金额。
+- 数据库列使用 `snake_case`；JSONB 内字段使用 `camelCase`。状态、种类等枚举使用英文大写下划线（如 `PENDING`、`APPLIED`）。协议字段保留既有小写值：`conversations.channel` 为 `shopping`/`merchant`，`messages.role` 为 `user`/`assistant`。
+- 需要更新时间的表有 `created_at`/`updated_at`；追加型表只保留发生时间或 `created_at`。
+- 软删除只在必要时使用；默认使用状态字段或保留历史记录。
+- 商家数据都保留 `merchant_id`，即使首版是单商家部署。客户、商品、购物车、订单、事件、审批和营销项都必须按商家隔离。
+- 商品图片的文件不存进数据库；数据库只保存媒体 key、替代文本和尺寸。
 
 ## 2. `commerce` 库
 
-### 2.1 实体清单
+### 2.1 表清单
 
 | 表 | 关键字段 | 说明 |
 |---|---|---|
-| `merchants` | `id`, `name`, `status`, `timezone`, `currency`, `created_at`, `updated_at` | 首版单商家部署，但所有数据保留 `merchant_id` |
-| `categories` | `id`, `name`, `slug`, `parent_id`, `sort_order` | 类目树；首版可只使用一层 |
-| `products` | `id`, `merchant_id`, `category_id`, `title`, `description`, `image_url`, `attributes` (jsonb), `status`, `version`, `created_at`, `updated_at` | 商品 SPU；`status` 如 `DRAFT`/`ACTIVE`/`ARCHIVED`；`version` 用于变更审批乐观锁；`image_url` 只接受本地/白名单资源 |
-| `product_variants` | `id`, `product_id`, `sku`, `title`, `attributes` (jsonb), `price_minor`, `currency`, `status`, `version`, `created_at`, `updated_at` | SKU；价格存放在规格层，`sku` 唯一；`version` 随价格或属性更新递增 |
-| `inventory` | `variant_id` (PK/FK), `merchant_id`, `available_qty`, `reserved_qty`, `safety_stock`, `updated_at`, `version` | 数量不得为负；用于原子扣减和低库存判断 |
-| `customers` | `id`, `display_name`, `locale`, `timezone`, `created_at`, `updated_at` | 仅保存首版所需最小资料 |
-| `customer_consents` | `id`, `customer_id`, `purpose`, `channel`, `granted`, `updated_at`, `source` | 首版至少支持 `purpose=proactive_outreach`、`channel=in_app`；同一客户+用途+渠道唯一 |
-| `store_policies` | `id`, `merchant_id`, `policy_type`, `title`, `body`, `updated_at` | 店铺政策（配送、退换等）；首版只读，编辑可后续扩展 |
-| `carts` | `id`, `customer_id`, `merchant_id`, `status`, `created_at`, `updated_at` | 每位客户每商家最多一个 `ACTIVE` 购物车 |
-| `cart_items` | `id`, `cart_id`, `variant_id`, `quantity`, `created_at`, `updated_at` | 只存数量，金额由服务端按当前规则计算；同一购物车+规格唯一 |
-| `orders` | `id`, `customer_id`, `merchant_id`, `status`, `subtotal_minor`, `discount_minor`, `total_minor`, `currency`, `idempotency_key`, `created_at`, `confirmed_at`, `cancelled_at` | `status`：`CREATED`/`CONFIRMED`/`CANCELLED`；总额为快照 |
-| `order_items` | `id`, `order_id`, `product_id`, `variant_id`, `product_title_snapshot`, `variant_title_snapshot`, `unit_price_minor`, `quantity`, `line_total_minor`, `currency` | 下单时快照商品标题、规格和单价 |
-| `promotions` | `id`, `merchant_id`, `name`, `status`, `starts_at`, `ends_at`, `rule` (jsonb), `version`, `created_at`, `updated_at` | 规则由后端促销引擎解释；不把规则解释交给模型 |
-| `campaigns` | `id`, `merchant_id`, `name`, `channel`, `status`, `goal`, `content` (jsonb), `starts_at`, `ends_at`, `version`, `created_at`, `updated_at` | 营销活动；首版不负责实际外部投放 |
-| `behavior_events` | `id`, `event_id` (unique), `customer_id` (nullable), `session_id`, `event_type`, `merchant_id`, `product_id` (nullable), `variant_id` (nullable), `properties` (jsonb), `occurred_at`, `received_at` | 追加写入；`event_id` 幂等；不保存不必要的敏感字段 |
-| `outbox_events` | `id`, `event_id` (unique), `type`, `aggregate_type`, `aggregate_id`, `payload` (jsonb), `status`, `attempts`, `available_at`, `published_at`, `last_error`, `created_at` | 业务事务内写入；发布器轮询并投递到 AI |
-| `staged_changes` | `id`, `merchant_id`, `change_type`, `target_type`, `target_id` (nullable), `proposed_payload` (jsonb), `rationale`, `status`, `requested_by_type`, `requested_by_id`, `idempotency_key`, `base_version` (nullable), `decided_by`, `decided_at`, `applied_at`, `decision_note`, `expires_at`, `created_at`, `updated_at` | 状态：`PENDING`/`APPLIED`/`REJECTED`/`EXPIRED`；创建时记录目标版本；`requested_by_type` 为 `AGENT`/`HUMAN`；新建活动/促销时目标与基础版本可为空 |
-| `audit_logs` | `id`, `actor_type`, `actor_id`, `action`, `target_type`, `target_id`, `metadata` (jsonb), `created_at` | 审批和其他敏感动作的审计记录 |
+| `merchants` | `id`, `name`, `timezone`, `currency`, `policies` (jsonb), `created_at`, `updated_at` | 商家与店铺政策；`policies` 是策略对象数组，每项含 `type`、`title`、`body`。首版只有一个商家也可保留租户字段。 |
+| `customers` | `id`, `merchant_id`, `display_name`, `locale`, `timezone`, `proactive_opt_in`, `proactive_opt_in_updated_at`, `created_at`, `updated_at` | 客户最小资料。`proactive_opt_in` 是当前唯一的主动触达同意开关，默认 `false`。首次记录同意时写 `proactive_opt_in_updated_at`。 |
+| `products` | `id`, `merchant_id`, `title`, `category`, `description`, `images` (jsonb), `attributes` (jsonb), `status`, `version`, `created_at`, `updated_at` | 商品 SPU。`category` 是文本分类，不另建类目树表。`status`：`DRAFT`/`ACTIVE`/`ARCHIVED`。 |
+| `product_variants` | `id`, `product_id`, `sku`, `title`, `attributes` (jsonb), `price_minor`, `currency`, `available_qty`, `safety_stock`, `status`, `version`, `created_at`, `updated_at` | SKU 与库存合并在同一行。`sku` 全局唯一；`available_qty` 是当前可售数量，`safety_stock` 是低库存阈值；二者都不能为负。`status`：`ACTIVE`/`INACTIVE`。 |
+| `cart_items` | `id`, `customer_id`, `merchant_id`, `variant_id`, `quantity`, `created_at`, `updated_at` | 当前购物车条目；不再有 `carts` 头表。同一客户 + 规格只能有一条，`quantity > 0`。购物车不占库存。 |
+| `orders` | `id`, `customer_id`, `merchant_id`, `status`, `subtotal_minor`, `discount_minor`, `total_minor`, `currency`, `items` (jsonb), `idempotency_key`, `created_at`, `confirmed_at`, `cancelled_at`, `updated_at` | 订单与不可变明细快照。`status`：`CREATED`/`CONFIRMED`/`CANCELLED`。`total_minor = subtotal_minor - discount_minor`，`discount_minor` 不超过 `subtotal_minor`。`idempotency_key` 唯一。 |
+| `events` | `event_id` (PK), `event_type`, `schema_version`, `occurred_at`, `merchant_id` (nullable), `customer_id` (nullable), `payload` (jsonb), `trace_id`, `status`, `attempts`, `available_at`, `published_at`, `last_error`, `created_at`, `updated_at` | **行为事件与领域事件 outbox 合一**。`event_id` 是幂等键；`status` 为 `PENDING`/`PUBLISHED`/`FAILED`。发布器按 `status` + `available_at` 轮询，失败按 `attempts`/`available_at` 退避。 |
+| `staged_changes` | `id`, `merchant_id`, `change_type`, `target_type`, `target_id` (nullable), `proposed_payload` (jsonb), `rationale`, `status`, `requested_by_type`, `requested_by_id`, `idempotency_key`, `base_version` (nullable), `decided_by`, `decided_at`, `applied_at`, `decision_note`, `expires_at`, `created_at`, `updated_at` | 商家写操作的唯一入口。`status`：`PENDING`/`APPLIED`/`REJECTED`/`EXPIRED`；`requested_by_type`：`AGENT`/`HUMAN`；`expires_at` 到期后不能批准。审批决定字段本身就是可追溯记录。 |
+| `marketing_items` | `id`, `merchant_id`, `kind`, `name`, `status`, `starts_at`, `ends_at`, `rule` (jsonb), `content` (jsonb), `version`, `created_at`, `updated_at` | 促销和活动合表。`kind`：`PROMOTION`/`CAMPAIGN`；`status`：`DRAFT`/`ACTIVE`/`ENDED`/`CANCELLED`。 |
 
-补充约束：
+### 2.2 商品图片
 
-- `outbox_events` 的 `status` 至少区分待发送、已发送和失败；轮询用 `available_at` 做退避，避免同一事件被多个实例重复发布。
-- `staged_changes.idempotency_key` 唯一；批准操作只允许从 `PENDING` 进入 `APPLIED`/`REJECTED`，并检查 `base_version` 是否与目标当前版本一致。
-- 新建促销或活动时 `target_id`、`base_version` 为空，由执行器创建新实体；更新已有目标时必须填写二者并校验版本（无版本目标的变更类型不允许）。
-- 商品、规格、促销、活动在创建和任何更新时递增 `version`；审批执行在同一事务中比较 `base_version` 并递增目标 `version`。
-- `staged_changes.expires_at` 到期后不能再批准，状态可懒更新或在清理任务中更新为 `EXPIRED`。
-- `orders.idempotency_key` 唯一，避免重复提交产生重复订单。
-- `cart_items.quantity` 必须大于 0；加购时校验规格可售与库存是否足够（不在购物车阶段占用库存）。
-- 购买成功（订单确认）时，在订单事务中原子扣减库存并防止超卖；任何一步失败则回滚。
-- `customer_consents` 的默认值为无同意：没有明确记录时不得假设用户同意主动触达。
-- `behavior_events` 只保存受限白名单字段；属性中的自由文本按不可信数据处理。
+`products.images` 是有序 JSONB 数组；第一项是主图，数组顺序就是展示顺序：
 
-### 2.2 首版不做/预留
+```json
+[
+  {
+    "key": "products/coffee-machine.webp",
+    "alt": "意式半自动咖啡机",
+    "width": 682,
+    "height": 512
+  }
+]
+```
 
-- 不建地址、支付、发货、退款、发票与评价表；
-- 不建多商家佣金、结算与入驻表；
-- `promotions.rule` 的具体结构由 T-08 定义并写入本文档的更新记录；T-09 的变更类型校验必须复用它；
-- 经营指标由查询或后续聚合表提供，不单独建固定指标表；T-04 只需提供订单、商品、行为等原始数据。
+- 数据库只保存相对 `key`，不存二进制、Large Object 或完整 URL。
+- 后端/API 用 `key` 生成 `/media/products/...` 形式的 `url` 后再返回；客户端不应自行拼接任意媒体地址。
+- 当前演示图片位于 `frontend/public/media/products/`，授权和来源记录在该目录的 `IMAGE-CREDITS.md`。
+- 后续接入商家媒体上传时仍保持 `key` 字段和图片顺序语义，可换成对象存储。
+- 商品接口不再使用单个 `image_url` 字段。
+
+### 2.3 关键约束与不变量
+
+- `customers.proactive_opt_in` 默认 `false`；没有明确同意时不得生成或送达客户侧主动触达。当前只持久化这一项主动触达同意（语义为 `proactive_outreach` + `in_app`）；不同用途/渠道的扩展需要新增模型或迁移。
+- 商品分类是 `products.category` 文本；可浏览类目由在售商品的分类去重得到，没有独立类目表或类目 ID。
+- 商品、规格、营销项创建时从 `version = 1` 开始，任何受审批控制的修改都在同一事务中比较 `base_version` 并递增 `version`。
+- 购物车没有独立 `cartId`/`carts` 记录；当前购物车由该客户的 `cart_items` 集合表示，按 `customer_id` + `merchant_id` 定位。加购校验可售与库存，但不预占库存。
+- 订单确认时在一个事务中校验库存、扣减 `available_qty`、写入订单并清空对应购物车条目；失败时整体回滚。
+- `orders.status` 只允许 `CREATED`/`CONFIRMED`/`CANCELLED`；首版确认后即 `CONFIRMED`。
+- `orders.items` 是下单时的不可变快照。当前条目结构：
+
+  ```json
+  {
+    "productId": "uuid",
+    "variantId": "uuid",
+    "sku": "SG-LMP-001-WHT",
+    "productTitle": "商品标题快照",
+    "variantTitle": "规格标题快照",
+    "imageKey": "products/desk-lamp.webp",
+    "unitPriceMinor": 26900,
+    "quantity": 1,
+    "lineTotalMinor": 26900,
+    "currency": "CNY"
+  }
+  ```
+
+- `events` 替代旧的 `behavior_events` 与 `outbox_events`。事件业务载荷放在 `payload`，信封字段（类型、发生时间、主体、追踪 ID）用列保存。`status` 从 `PENDING` 到 `PUBLISHED`/`FAILED`；发布器允许多实例竞争，消费端也必须幂等。
+- `events` 只存白名单字段；属性中的自由文本按不可信数据处理。`customer.consent.updated` 和审批结果等事件与对应业务变更同事务写入。
+- `staged_changes` 只允许：
+  - `change_type`：`PRODUCT_UPDATE`、`VARIANT_PRICE_UPDATE`、`INVENTORY_ADJUST`、`PROMOTION_UPSERT`、`CAMPAIGN_UPSERT`；
+  - `target_type`：`PRODUCT`、`PRODUCT_VARIANT`、`MARKETING_ITEM`。
+  - 新建促销/活动时目标与 `base_version` 可以为空；更新已有目标时必须提供目标和非空基础版本。`target_id` 为空只允许用于促销/活动 upsert。
+  - `idempotency_key` 唯一；`rationale` 非空；批准/拒绝只能由人工侧发起，重复决定必须幂等。审批的审计信息保存在 `decided_by`、`decided_at`、`applied_at`、`decision_note`，不再单独建 `audit_logs`。
+  - 创建/审批执行/拒绝不能绕过本表；不允许任意 JSON Patch 或直接改业务表的接口。
+- 促销规则由后端引擎解释，规则结构当前为：
+  - `PERCENT_OFF`：`percentOff`（1–100）、可选 `minSubtotalMinor`、可选 `maxDiscountMinor`；
+  - `FIXED_AMOUNT_OFF`：`amountOffMinor`、可选 `minSubtotalMinor`；
+  - 活动使用 `kind=CAMPAIGN`，`rule` 可为空对象，展示文案放 `content`。
+  - 只有 `ACTIVE` 且在有效期内的促销参与计算；选择与舍入规则由 T-08 实现。
+- 店铺政策保存于 `merchants.policies`，首版只读；不提供绕过审批的商家直写策略接口。后续若允许编辑政策，必须扩展 `staged_changes.change_type` 并走人工审批。
+
+### 2.4 首版不做/预留
+
+- 不建地址、支付、发货、退款、发票与评价表。
+- 不建类目树、图片表、购物车头表、订单明细表、审计日志表、独立促销/活动表。
+- 不建多商家佣金、结算与入驻表。
+- 经营指标由查询计算，不单独建固定指标表。
 
 ## 3. `agent` 库
 
-### 3.1 实体清单
+### 3.1 表清单
 
 | 表 | 关键字段 | 说明 |
 |---|---|---|
-| `conversations` | `id`, `channel`, `customer_id` (nullable), `merchant_id` (nullable), `title`, `status`, `created_at`, `updated_at`, `last_message_at` | `channel` 为 `shopping` 或 `merchant`；主体绑定在创建时确定，之后不可由工具修改 |
-| `messages` | `id`, `conversation_id`, `role`, `parts` (jsonb), `client_message_id` (nullable), `created_at` | `role` 为 `user`/`assistant`；`parts` 保存文本和 UI 块，供历史恢复；同一会话内 `client_message_id` 唯一 |
-| `agent_runs` | `id`, `conversation_id`, `assistant_message_id`, `agent_role`, `provider`, `model`, `status`, `started_at`, `finished_at`, `latency_ms`, `input_tokens`, `output_tokens`, `cache_read_tokens`, `finish_reason`, `error_code`, `trace_id` | 每次模型回合一条；用于审计、观测和成本分析 |
-| `tool_calls` | `id`, `run_id`, `name`, `arguments` (jsonb), `result` (jsonb), `status`, `error_code`, `started_at`, `finished_at` | 记录经过脱敏的工具入参和结果摘要；不得保存密钥 |
-| `memory_facts` | `id`, `subject_type`, `subject_id`, `fact_key`, `value` (jsonb), `confidence`, `source_type`, `source_id`, `status`, `sensitivity`, `expires_at`, `created_at`, `updated_at` | 记忆必须有来源；默认允许的 key、敏感级别和校验规则由 T-11 定义 |
-| `proactive_actions` | `id`, `subject_type`, `subject_id`, `trigger_type`, `dedupe_key` (unique), `status`, `title`, `body`, `payload` (jsonb), `deep_link`, `policy_version`, `reason`, `scheduled_at`, `delivered_at`, `expires_at`, `created_at` | 状态：`SUPPRESSED`/`SCHEDULED`/`DELIVERED`/`ACKED`/`DISMISSED`/`EXPIRED`/`FAILED`；被抑制的动作也保留用于审计 |
-| `processed_events` | `event_id` (PK), `event_type`, `processed_at`, `outcome` | 跨服务事件幂等消费；`outcome` 记录处理结果或错误摘要 |
+| `conversations` | `id`, `channel`, `customer_id` (nullable), `merchant_id` (nullable), `title`, `status`, `last_message_at`, `created_at`, `updated_at` | `channel` 为 `shopping`/`merchant`；`status` 为 `ACTIVE`/`ARCHIVED`。主体绑定在创建时确定，之后不允许由工具修改。 |
+| `messages` | `id`, `conversation_id`, `role`, `parts` (jsonb), `meta` (jsonb), `client_message_id` (nullable), `created_at` | 会话消息历史。`parts` 是数组，保存文本片段和结构化 UI 块；`meta` 是内部运行摘要对象。同一会话内非空 `client_message_id` 唯一。 |
+| `memory_facts` | `id`, `subject_type`, `subject_id`, `fact_key`, `value` (jsonb), `confidence`, `source_type`, `source_id`, `status`, `sensitivity`, `expires_at`, `created_at`, `updated_at` | 记忆事实。`subject_type`：`CUSTOMER`/`MERCHANT`；`status`：`ACTIVE`/`INVALIDATED`/`DELETED`；`sensitivity`：`LOW`/`MEDIUM`/`HIGH`。`source_type`/`source_id` 必填。 |
+| `proactive_actions` | `id`, `subject_type`, `subject_id`, `trigger_type`, `dedupe_key`, `status`, `title`, `body`, `payload` (jsonb), `deep_link`, `policy_version`, `reason`, `scheduled_at`, `delivered_at`, `expires_at`, `created_at`, `updated_at` | 主动动作记录。`subject_type` 同上；`status`：`SUPPRESSED`/`SCHEDULED`/`DELIVERED`/`ACKED`/`DISMISSED`/`EXPIRED`/`FAILED`。被抑制的动作也保留原因。 |
+| `processed_events` | `event_id` (PK), `event_type`, `processed_at`, `outcome` | 跨服务事件幂等消费表；`outcome` 记录处理结果或错误摘要。 |
 
-补充约束：
+### 3.2 关键约束与不变量
 
-- `conversations` 中 `shopping` 会话必须绑定 `customer_id`，`merchant` 会话必须绑定 `merchant_id`；两种主体不能交叉。
-- `parts` 是消息的结构化内容，例如文本片段、UI 块和工具状态摘要；不得存模型生成的任意 HTML。
-- `memory_facts` 的唯一性和合并规则由 T-11 定义（可对“同一主体+同一有效 key”建立部分唯一索引），但保留被替换/过期记录以便追溯。
-- `proactive_actions.dedupe_key` 必须覆盖“主体 + 触发类型 + 触发事实 + 时间窗口”的语义；同一事实不重复触达。
-- `processed_events` 处理失败时不应永久标记成功；重试与失败状态需可观测。
-- 记忆、主动动作与会话中的敏感信息应支持按客户删除/过期，并遵守同意状态。
+- `conversations`：`shopping` 必须有 `customer_id` 且 `merchant_id IS NULL`；`merchant` 必须有 `merchant_id` 且 `customer_id IS NULL`。两条规则由 CHECK 约束在数据库层强制。
+- `messages.parts` 必须是 JSON 数组，`messages.meta` 必须是 JSON 对象；不保存模型生成的任意 HTML。`messages.meta` 用于运行摘要（例如 `provider`、`model`、`finishReason`、`usage`、`traceId` 等），`messages.parts` 可以携带脱敏后的工具状态摘要。旧的 `agent_runs` 和 `tool_calls` 表不再单建。
+- `memory_facts` 必须有来源（`source_type`、`source_id`），`confidence` 在 `[0, 1]`；允许被查询和删除/失效的记忆。同一主体 + 同一 `fact_key` 只能有一条 `ACTIVE` 记录（部分唯一索引）；旧值通过状态或历史记录保留。具体事实键白名单、敏感信息过滤和合并规则由 T-11 实现并写入文档；当前演示数据使用 `MESSAGE` 作为来源类型。
+- `proactive_actions.dedupe_key` 唯一，必须覆盖“主体 + 触发类型 + 触发事实 + 时间窗口”；同一事实不重复触达。动作必须过同意、频控、静默时段、去重与新鲜度检查；客户侧未同意时只能记录为 `SUPPRESSED`（例如 `reason=CONSENT_MISSING`）。`deep_link` 只能是服务端生成的白名单内部路径。为排期扫描建立 `(status, scheduled_at)` 索引。
+- `processed_events` 的主键就是 `event_id`；成功消费时记录 `processed_at`/`outcome`。处理失败不得永久标记成功，重试与失败需要可观测。
+- Agent 库不建跨库外键；`conversations.customer_id`、`merchant_id`、`memory_facts.subject_id`、`proactive_actions.subject_id` 均只保存 UUID 值。
 
-### 3.2 与 `commerce` 库的关系
+## 4. 跨服务、事件与安全边界
 
-- `conversations.customer_id`、`conversations.merchant_id`、`memory_facts.subject_id`、`proactive_actions.subject_id` 指向后端实体，但不建立数据库外键。
-- AI 服务通过后端内部 API 校验主体存在和读取其资料；不能通过 id 猜测权限。
-- `proactive_actions.payload` 只保存渲染和跳转所需的最小字段；价格、库存等事实在生成时由后端提供，展示前按其有效期规则校验。
+- AI 服务只能通过 Spring Boot 的 `/internal/v1/**` 读取或改变业务状态，不能连接 `commerce` 数据库。Spring Boot 不访问 `agent` 数据库。
+- 业务事实（价格、库存、优惠、订单状态、经营指标）只能由 Spring Boot 返回；AI 只能在事件消费或用户回合后按需重新读取并组织内容。
+- `events` 的名称和载荷由 [`api-and-events.md`](api-and-events.md) 维护；AI 用 `processed_events` 去重，事件只保证至少一次投递。
+- 不保存密钥、令牌、支付信息、完整联系方式或健康/精确住址等敏感数据。模型回合摘要和日志必须脱敏。
 
-## 4. 领域事件
+## 5. 从旧模型到精简模型
 
-事件类型、载荷字段与生产/消费关系见 [`api-and-events.md`](api-and-events.md)。事件载荷必须包含足以幂等处理的身份与版本信息，但不携带不必要的人信息。
+旧方案为 `commerce` 18 张表 + `agent` 7 张表（共 25 张）。本次精简为 9 + 5 张（共 14 张）：
 
-## 5. 数据迁移与演进
+| 旧的表/字段 | 当前处理 |
+|---|---|
+| `categories` | 改为 `products.category` 文本；浏览类目由在售商品去重得到，不建类目树表。 |
+| `customer_consents` | 合并为 `customers.proactive_opt_in` + `proactive_opt_in_updated_at`。 |
+| `store_policies` | 合并为 `merchants.policies` JSONB 数组。 |
+| `inventory` | 合并为 `product_variants.available_qty` 和 `safety_stock`；去掉 `reserved_qty`。 |
+| `carts` | 移除购物车头表；当前购物车由 `cart_items` 的客户/商家归属表示，不再提供独立 `cartId`。 |
+| `order_items` | 合并为 `orders.items` JSONB 快照。 |
+| `promotions` + `campaigns` | 合并为 `marketing_items`，用 `kind` 区分促销和活动。 |
+| `behavior_events` + `outbox_events` | 合并为 `events`；行为事实和 outbox 状态共享同一行。 |
+| `audit_logs` | 移除；审批记录保留在 `staged_changes` 的请求人、决定人、决定时间、应用时间和决定备注字段。 |
+| `agent_runs` + `tool_calls` | 移除；运行/工具摘要写入 `messages.meta`/`messages.parts` 和结构化日志。 |
+| `products.image_url` | 改为 `products.images` JSONB 数组，保存媒体 key 与展示元数据。 |
+| `product_variants` 的库存 | 不再单独连接 `inventory` 表；库存与价格、版本同在规格行。 |
 
-- Spring Boot 使用 Flyway，迁移放在 `backend/src/main/resources/db/migration/`。
-- AI 服务使用 Alembic，迁移放在 `ai-agent/alembic/versions/`。
-- 迁移版本号、文件名和基线由 T-04/T-05 确定；后续任务只能追加迁移，不能修改已应用的迁移。
-- 共享环境应用过的迁移如果写错，使用新迁移修复，不重写历史。
+## 6. 迁移与种子
+
+- `commerce` 使用 Flyway，当前基线为 [`V1__commerce_core.sql`](../backend/src/main/resources/db/migration/V1__commerce_core.sql)。
+- `agent` 使用 Alembic：`0001_baseline`（空基线）之后追加 [`0002_agent_core_tables.py`](../ai-agent/alembic/versions/0002_agent_core_tables.py)。
+- 迁移一旦应用到共享环境，不得重写历史；只能追加迁移。字段、约束、事件或 API 变更必须同步更新本文和 [`api-and-events.md`](api-and-events.md)。
+- 演示数据不属于 DDL；加载脚本在 [`database/seeds/load_demo_data.py`](../database/seeds/load_demo_data.py)，操作说明见 [`database/README.md`](../database/README.md)。种子中的固定主体 ID、商品、图片、会话和主动动作全部是虚构演示数据。
+- 另提供由同一迁移和种子生成的 SQL 快照 [`database/snapshots/`](../database/snapshots/README.md)，面向 PostgreSQL 16+；它用于快速导入演示库，不替代迁移，schema 或演示数据变更后需要重新生成。

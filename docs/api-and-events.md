@@ -9,12 +9,14 @@
 | 基础路径 | Spring Boot 对外 `/api/v1`，Spring Boot 对内 `/internal/v1`，AI 服务对外 `/agent/v1`；健康检查为各服务的 `/healthz`、`/readyz` |
 | 数据格式 | JSON；字段使用 camelCase；枚举值使用英文大写下划线或约定的 snake_case |
 | 标识 | 实体 ID 为 UUID 字符串 |
+| 商品图片 | 数据库只保存 `products.images` 的 key；商品 API 返回 `images` 数组，每项包含服务端生成的 `url`（`/media/products/...`）、`alt`、`width`、`height` |
+| 购物车 | 当前购物车按 `customerId` + `merchantId` 定位，没有独立 `cartId`；返回当前客户的 `cart_items` 聚合快照 |
 | 时间 | ISO 8601 UTC，例如 `2026-12-22T08:00:00Z` |
 | 金额 | 最小货币单位整数，字段以 `Minor` 结尾，同时携带 `currency`（ISO 4217，三位大写） |
 | 分页 | 请求 `limit`（默认 20，最大 100）与不透明 `cursor`；返回 `items` 和 `nextCursor`（无下一页为 `null`） |
 | 幂等 | `POST /api/v1/orders`、staged change 的创建/批准/拒绝必须带 `Idempotency-Key` 头；其他写操作建议带；事件使用 body 内的 `eventId` |
 | 错误 | `application/problem+json`，遵循 RFC 9457，包含 `type`、`title`、`status`、`detail`、`instance`，并附加 `code` 与可选的 `errors` |
-| 追踪 | 服务间传播 `X-Request-Id`；模型回合使用 `traceId` 记录在 `agent_runs` 中 |
+| 追踪 | 服务间传播 `X-Request-Id`；模型回合的 `traceId` 记录在 AI 服务的 `messages.meta` 和结构化日志中 |
 
 错误示例：
 
@@ -66,11 +68,11 @@ AI 服务使用 `AGENT_ENV` 标识运行环境；只有 `AGENT_ENV=local` 接受
 
 | 方法与路径 | 用途与要点 |
 |---|---|
-| `GET /api/v1/catalog/products` | 查询参数 `q`、`categoryId`、`limit`、`cursor`；只返回可售商品摘要 |
-| `GET /api/v1/catalog/products/{productId}` | 商品详情：规格、价格、库存可售性、类目和店铺信息 |
-| `GET /api/v1/catalog/categories` | 可浏览类目 |
+| `GET /api/v1/catalog/products` | 查询参数 `q`、`category`（分类文本）、`limit`、`cursor`；只返回可售商品摘要，图片在 `images` 中返回 |
+| `GET /api/v1/catalog/products/{productId}` | 商品详情：规格、图片、价格、库存可售性、分类和店铺信息 |
+| `GET /api/v1/catalog/categories` | 可浏览类目；由在售商品的 `category` 文本去重得到，没有独立类目 ID |
 | `GET /api/v1/store-policies` | 店铺政策原文与类型；AI 客服回答必须基于此数据源 |
-| `GET /api/v1/cart` | 当前消费者的活跃购物车，金额由服务端计算 |
+| `GET /api/v1/cart` | 当前消费者的购物车（`cart_items` 聚合），金额由服务端计算 |
 | `POST /api/v1/cart/items` | body：`{ "variantId", "quantity" }`；校验可售与库存；不接受客户端价格 |
 | `PATCH /api/v1/cart/items/{itemId}` | body：`{ "quantity" }` |
 | `DELETE /api/v1/cart/items/{itemId}` | 删除条目 |
@@ -84,6 +86,8 @@ AI 服务使用 `AGENT_ENV` 标识运行环境；只有 `AGENT_ENV=local` 接受
 | `PUT /api/v1/me/consents` | body：`{ "purpose", "channel", "granted" }`；变更后写事件 |
 
 行为事件的 `eventType` 首版白名单：`product_viewed`、`search_performed`、`category_viewed`、`cart_item_added`、`cart_item_removed`、`checkout_handoff_requested`、`assistant_opened`。属性中只放白名单字段，不发送联系方式和自由文本。
+
+当前类目只有 `products.category` 文本，没有类目 ID；`category_viewed` 使用 `properties.category` 携带分类文本。当前主动触达同意存储只支持 `purpose=proactive_outreach`、`channel=in_app` 这一组值；其他组合返回 `VALIDATION_FAILED`。
 
 ### 2.2 商家侧
 
@@ -158,7 +162,7 @@ AI 服务使用 `AGENT_ENV` 标识运行环境；只有 `AGENT_ENV=local` 接受
 
 | blockType | 主要 payload | 用途 |
 |---|---|---|
-| `product_cards` | 服务端补全的商品/规格摘要、价格、可售性、推荐理由 | 商品推荐 |
+| `product_cards` | 服务端补全的商品/规格摘要、图片 URL、价格、可售性、推荐理由 | 商品推荐 |
 | `product_comparison` | 后端补全的对齐属性、价格与差异 | 商品比较 |
 | `order_summary` | 订单快照与状态 | 订单查询/客服 |
 | `checkout_handoff` | 已由服务端生成的 `checkoutUrl` 与购物车摘要 | 结账交接 |
@@ -199,7 +203,7 @@ AI 服务使用 `AGENT_ENV` 标识运行环境；只有 `AGENT_ENV=local` 接受
 | `GET /internal/v1/store-policies` | 店铺政策 |
 | `GET /internal/v1/catalog/products` | 搜索/列商品，参数与消费者公开查询对应 |
 | `GET /internal/v1/catalog/products/{productId}` | 商品、规格、价格与可售库存 |
-| `GET /internal/v1/customers/{customerId}/cart` | 当前活跃购物车 |
+| `GET /internal/v1/customers/{customerId}/cart` | 当前购物车 |
 | `POST /internal/v1/customers/{customerId}/cart/items` | 加购；AI 工具必须传入幂等键 |
 | `PATCH /internal/v1/customers/{customerId}/cart/items/{itemId}` | 修改数量 |
 | `DELETE /internal/v1/customers/{customerId}/cart/items/{itemId}` | 删除条目 |
@@ -256,7 +260,7 @@ AI 服务使用 `AGENT_ENV` 标识运行环境；只有 `AGENT_ENV=local` 接受
 |---|---|---|---|
 | `behavior.event.recorded` | 行为事件接收（T-07） | `sessionId`、`eventType`、`productId?`、`variantId?`、`properties?`、`occurredAt` | 浏览/加购/搜索等触发评估 |
 | `customer.consent.updated` | 客户模块（T-07） | `customerId`、`purpose`、`channel`、`granted`、`updatedAt` | 立即抑制已退订主体的动作 |
-| `cart.updated` | 购物车模块（T-08） | `cartId`、`customerId`、`merchantId`、`itemCount`、`totalQuantity`、`subtotalMinor`、`currency`、`reason`、`updatedAt` | 弃购计时、重复加购去重 |
+| `cart.updated` | 购物车模块（T-08） | `customerId`、`merchantId`、`itemCount`、`totalQuantity`、`subtotalMinor`、`currency`、`reason`、`updatedAt` | 弃购计时、重复加购去重 |
 | `order.placed` | 订单模块（T-08） | `orderId`、`customerId`、`merchantId`、`totalMinor`、`currency`、`occurredAt` | 订单后跟进、停止弃购提醒等 |
 | `inventory.level.changed` | 库存/审批执行（T-08、T-09） | `variantId`、`merchantId`、`availableQty`、`previousQty`、`safetyStock`、`reason`、`occurredAt` | 补货、低库存、回补通知 |
 | `price.changed` | 商品/审批执行（T-09） | `variantId`、`merchantId`、`oldPriceMinor`、`newPriceMinor`、`currency`、`occurredAt` | 降价提醒、价格相关洞察 |
@@ -264,6 +268,7 @@ AI 服务使用 `AGENT_ENV` 标识运行环境；只有 `AGENT_ENV=local` 接受
 
 注意：
 
+- 当前购物车没有独立 `cartId`；`cart.updated` 以 `customerId` + `merchantId` 定位，消费方通过内部购物车接口重新读取条目和金额。
 - 库存事件不必为每次数量变化发送；至少要在可用量跨越 0 或安全库存阈值的状态变化时发送。
 - 事件产生时写入 outbox 与业务变更在同一个事务中；不要先业务写入再尽最大努力发 HTTP。
 - 事件中不得放入完整购物车、联系方式、完整提示词或密钥；只放消费所需的最小字段。
@@ -271,10 +276,11 @@ AI 服务使用 `AGENT_ENV` 标识运行环境；只有 `AGENT_ENV=local` 接受
 
 ### 5.3 outbox 状态机
 
-`PENDING → PUBLISHED | FAILED`（可将超过最大重试次数的记录标记为 `FAILED` 并告警）。发布器以 `event_id` 保证幂等，按 `availableAt` 退避，允许多实例竞争；消费端也不能假设只收到一次。
+`events` 表中的 `status` 状态机为 `PENDING → PUBLISHED | FAILED`（可将超过最大重试次数的记录标记为 `FAILED` 并告警）。发布器以 `event_id` 保证幂等，按 `available_at` 退避，允许多实例竞争；消费端也不能假设只收到一次。
 
 ## 6. 版本与契约维护
 
+- 2026-12-22 精简数据模型带来的契约调整：类目查询参数由 `categoryId` 改为 `category` 文本；`cart.updated` 移除 `cartId`；`category_viewed` 改用 `properties.category`；模型回合的 `traceId` 记录在 `messages.meta`。对应存储模型见 [`domain-model.md`](domain-model.md)。这些调整尚无已发布客户端，按基线收敛处理。
 - 新增可选字段、新的 UI 块类型、新的展示/数据工具属于兼容变更；消费者必须忽略未知字段和未知 UI 块。
 - 删除或重命名字段、改变字段语义、改变工具/事件载荷、收紧权限属于破坏性变更；必须升级 `/v2` 或事件 `schemaVersion`，并通知所有执行者。
 - 工具和 HTTP 接口的权威机器可读描述由 Spring Boot 的 OpenAPI 与 AI 服务的 OpenAPI 生成；首版契约以本文为人工基线。契约变更需同时更新本文和任务卡中受影响的验收项。

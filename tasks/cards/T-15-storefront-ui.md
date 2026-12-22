@@ -18,8 +18,8 @@ integrates_with: [T-06, T-07, T-08, T-10, T-11, T-12]
 ## 范围
 
 - 在 T-03 的 SPA 中实现 storefront 功能区及路由：
-  - `/`：商品发现（搜索、类目筛选、商品卡片、分页/加载更多）；
-  - `/products/:productId`：规格选择、价格/库存可售性、加购、发起咨询；
+  - `/`：商品发现（搜索、分类筛选、带主图的商品卡片、分页/加载更多）；
+  - `/products/:productId`：规格选择、商品图片、价格/库存可售性、加购、发起咨询；
   - `/cart`：数量调整、删除、服务端金额与小计/优惠/总计、结账交接按钮；
   - `/checkout`：演示用确认页（调用创建订单 API，标注无支付），处理交接 URL 返回的跳转；
   - `/orders`（或等价列表+详情）：当前客户订单及状态；
@@ -39,6 +39,7 @@ integrates_with: [T-06, T-07, T-08, T-10, T-11, T-12]
   - 以适合的卡片展示标题、正文、有效期和内部 deepLink；用户查看/点击后 ack，忽略后 dismiss；
   - 不对动作做自动弹窗轰炸；无动作/已过期时不显示。
 - 行为事件与同意：
+  - 商品卡片和详情渲染后端 `images[]` 的 `url`/`alt`/`width`/`height`；图片来自本地 `/media/products/...` 资源，不依赖外链或自行拼接路径；
   - 在商品浏览、搜索、加购/移除、请求结账、打开助手时调用 `/api/v1/events` 上报白名单事件，使用 `crypto.randomUUID()` 作为事件 ID，避免重复触发；不发送 PII；
   - 同意 UI 读取 `/api/v1/me/consents`，切换 `purpose=proactive_outreach`、`channel=in_app` 后以后端返回为准；
   - 记忆列表/删除对接 T-11 的 `/agent/v1/memories`，删除后刷新状态。
