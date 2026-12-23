@@ -23,6 +23,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * Agent-facing change API with create/read operations only. Approval, rejection and direct
+ * business mutations are deliberately absent so service credentials cannot bypass human review.
+ */
 @RestController
 @RequestMapping("/internal/v1/merchants/{merchantId}/changes")
 @Tag(name = "内部商家变更工具")

@@ -16,7 +16,8 @@ import org.springframework.web.client.RestClientResponseException;
 
 /**
  * Delivers one claimed outbox row. The row lock (FOR UPDATE SKIP LOCKED) is
- * held while sending, so competing instances skip the same event.
+ * held while sending, so competing instances skip the same event. Only a 2xx
+ * response marks the event published; failures follow the bounded retry/backoff policy.
  */
 @Service
 public class OutboxDeliveryService {

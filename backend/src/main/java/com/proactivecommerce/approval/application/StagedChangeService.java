@@ -44,6 +44,13 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Creates staged proposals and applies them only through an explicit human decision.
+ *
+ * <p>Creation checks the current target version. Approval locks the change and rechecks its
+ * status and expiry before delegating to versioned domain updates. Domain changes, decision
+ * audit fields and outbox events share the same transaction.
+ */
 @Service
 public class StagedChangeService {
 

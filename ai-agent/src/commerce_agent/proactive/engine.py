@@ -394,6 +394,7 @@ class ProactiveEngine:
         if action.expires_at is not None and now >= action.expires_at:
             self._mark(action, "EXPIRED", "ACTION_EXPIRED", now)
             return
+        # 事件中的价格/库存只用于候选判断；送达内容必须基于后端最新事实重建。
         try:
             content = await self._build_delivery_content(action, now)
         except _Resolved as exc:
@@ -405,6 +406,7 @@ class ProactiveEngine:
                 return
             raise
 
+        # 创建动作时已检查一次；送达前再取最新同意状态、时区和频控数据，避免状态变化被忽略。
         context = await self._policy_context(action.subject_type, action.subject_id)
         if context is None:
             self._mark(action, "SUPPRESSED", "SUBJECT_UNAVAILABLE", now)
@@ -655,6 +657,7 @@ class ProactiveEngine:
         previous_qty = _int_or_none(data.get("previousQty")) or 0
         available_qty = _int_or_none(data.get("availableQty")) or 0
         safety_stock = _int_or_none(data.get("safetyStock")) or 0
+        # 从零库存恢复，或从安全线以下补到安全线以上，都视为一次补货。
         restocked = available_qty > 0 and (
             previous_qty <= 0 or (previous_qty <= safety_stock and available_qty > safety_stock)
         )

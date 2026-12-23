@@ -297,6 +297,7 @@ class AgentRuntime:
             )
             authorizer = agent.tools.authorizer()
             scope = actor_scope(actor)
+            # 只暴露代码注册表中的工具；主体作用域由会话绑定，不能由模型参数切换。
             bound = self._llm.bind_tools(agent.tools.langchain_tools())
             deadline = time.monotonic() + self._settings.agent_turn_timeout_seconds
 

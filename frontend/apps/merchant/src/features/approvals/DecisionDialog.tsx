@@ -49,6 +49,7 @@ export function DecisionDialog({
   const approve = decision === "approve";
   const verb = approve ? "批准" : "拒绝";
 
+  // 审批始终由人工从公开业务 API 发起，不复用 Agent 的内部服务通道。
   const decide = useMutation({
     mutationFn: () =>
       api<StagedChangeDetail>(`/merchant/changes/${change.id}/${decision}`, {

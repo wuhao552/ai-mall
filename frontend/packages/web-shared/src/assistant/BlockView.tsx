@@ -58,6 +58,7 @@ class BlockBoundary extends Component<{ children: ReactNode }, { failed: boolean
   }
 }
 
+/** 只渲染已注册且通过结构校验的展示块；模型内容不会作为 HTML 或脚本执行。 */
 export function BlockView({ blockType, payload }: { blockType: string; payload: unknown }) {
   const registry = useContext(RegistryContext);
   if (!Object.hasOwn(registry, blockType) || !Object.hasOwn(GUARDS, blockType)) return <Fallback />;

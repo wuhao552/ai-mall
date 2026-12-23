@@ -282,6 +282,7 @@ async def get_store_policies(ctx: ToolContext, _: EmptyArgs) -> ToolOutcome:
 
 
 async def create_staged_change(ctx: ToolContext, args: CreateChangeArgs) -> ToolOutcome:
+    """先读取目标及其版本，再创建待审批变更；实际应用只能由人工审批触发。"""
     if len(json.dumps(args.proposedPayload, ensure_ascii=False)) > 8000:
         raise ToolError("VALIDATION_FAILED", "变更内容过大，请精简后再提交。")
     if not args.rationale.strip():

@@ -85,6 +85,7 @@ public class StagedChangeController {
                 actor.requireMerchantId(), changeId, idempotencyKey, request == null ? null : request.note());
     }
 
+    /** Prevents an internal service token from turning this human console API into an Agent approval path. */
     private static void rejectInternalToken(String internalToken) {
         if (internalToken != null && !internalToken.isBlank()) {
             throw new ApiException(ApiErrorCode.FORBIDDEN, "内部服务令牌不能用于批准或拒绝");
