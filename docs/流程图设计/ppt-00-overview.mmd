@@ -1,0 +1,16 @@
+flowchart LR
+    %% PPT 版 · 总览：三个模块如何串起来
+    A([用户提问]):::user --> B[① AI 导购对话]:::ai
+    B --> C[② 人工审批<br/>商家端]:::human
+    C -->|变更事件| D[③ 主动提醒<br/>站内卡片]:::ai
+    B -->|查询数据| E[(后台数据库<br/>唯一真实数据源)]:::db
+    C -->|批准后生效| E
+    F([消费者浏览加购]):::user -->|行为事件| D
+
+    classDef user fill:#EFF6FF,stroke:#2563EB,stroke-width:2px,color:#1E3A8A
+    classDef ai fill:#F5F3FF,stroke:#7C3AED,stroke-width:2px,color:#4C1D95
+    classDef be fill:#F0FDFA,stroke:#0D9488,stroke-width:2px,color:#115E59
+    classDef db fill:#E0F2FE,stroke:#0284C7,stroke-width:2px,color:#075985
+    classDef human fill:#ECFDF5,stroke:#059669,stroke-width:2px,color:#065F46
+    classDef gate fill:#FFFBEB,stroke:#D97706,stroke-width:2px,color:#92400E
+    classDef mute fill:#F8FAFC,stroke:#94A3B8,stroke-width:2px,color:#475569

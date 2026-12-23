@@ -1,0 +1,17 @@
+flowchart LR
+    %% PPT 版 · 模块三：主动提醒
+    %% 生成前与送达前各过一次策略门 送达前重读后端事实
+    A([降价 补货 加购等事件]):::be --> B[事件排队投递<br/>重复的只处理一次]:::be
+    B --> C[判断是否值得提醒]:::ai
+    C --> D{会打扰用户吗?}:::gate
+    D -- 会 --> E([不发送]):::mute
+    D -- 不会 --> F[发送前再核对一遍<br/>数据和打扰规则]:::ai
+    F --> G([页面内卡片提醒]):::human
+
+    classDef user fill:#EFF6FF,stroke:#2563EB,stroke-width:2px,color:#1E3A8A
+    classDef ai fill:#F5F3FF,stroke:#7C3AED,stroke-width:2px,color:#4C1D95
+    classDef be fill:#F0FDFA,stroke:#0D9488,stroke-width:2px,color:#115E59
+    classDef db fill:#E0F2FE,stroke:#0284C7,stroke-width:2px,color:#075985
+    classDef human fill:#ECFDF5,stroke:#059669,stroke-width:2px,color:#065F46
+    classDef gate fill:#FFFBEB,stroke:#D97706,stroke-width:2px,color:#92400E
+    classDef mute fill:#F8FAFC,stroke:#94A3B8,stroke-width:2px,color:#475569

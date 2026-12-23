@@ -1,0 +1,17 @@
+flowchart LR
+    %% PPT 版 · 模块一：一次对话回合
+    %% 模型只组织表达 业务事实全部来自后端
+    A([用户提问]):::user --> B[AI 助手生成回答]:::ai
+    B --> C{需要查数据吗?}:::gate
+    C -- 是 --> D[只调用后台开放的接口]:::be
+    D --> E[(后台数据库<br/>价格 库存 订单)]:::db
+    E -->|查询结果| B
+    C -- 否 --> F([页面展示回答与商品卡]):::human
+
+    classDef user fill:#EFF6FF,stroke:#2563EB,stroke-width:2px,color:#1E3A8A
+    classDef ai fill:#F5F3FF,stroke:#7C3AED,stroke-width:2px,color:#4C1D95
+    classDef be fill:#F0FDFA,stroke:#0D9488,stroke-width:2px,color:#115E59
+    classDef db fill:#E0F2FE,stroke:#0284C7,stroke-width:2px,color:#075985
+    classDef human fill:#ECFDF5,stroke:#059669,stroke-width:2px,color:#065F46
+    classDef gate fill:#FFFBEB,stroke:#D97706,stroke-width:2px,color:#92400E
+    classDef mute fill:#F8FAFC,stroke:#94A3B8,stroke-width:2px,color:#475569

@@ -1,0 +1,17 @@
+flowchart LR
+    %% PPT 版 · 模块二：商家变更必须人工审批
+    %% Agent 只能创建 PENDING 变更 没有可调用的批准或直写接口
+    A([商家提出需求]):::human --> B[AI 助手拟出方案]:::ai
+    B --> C[生成待审批变更单]:::be
+    C --> D{人工审批}:::gate
+    D -- 批准 --> E[系统再核对一次<br/>数据未变 未过期 有权限]:::be
+    E --> F([变更生效]):::human
+    D -- 拒绝 --> G([不生效]):::mute
+
+    classDef user fill:#EFF6FF,stroke:#2563EB,stroke-width:2px,color:#1E3A8A
+    classDef ai fill:#F5F3FF,stroke:#7C3AED,stroke-width:2px,color:#4C1D95
+    classDef be fill:#F0FDFA,stroke:#0D9488,stroke-width:2px,color:#115E59
+    classDef db fill:#E0F2FE,stroke:#0284C7,stroke-width:2px,color:#075985
+    classDef human fill:#ECFDF5,stroke:#059669,stroke-width:2px,color:#065F46
+    classDef gate fill:#FFFBEB,stroke:#D97706,stroke-width:2px,color:#92400E
+    classDef mute fill:#F8FAFC,stroke:#94A3B8,stroke-width:2px,color:#475569
