@@ -1,7 +1,7 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { installTestBackend, TestProviders, type RecordedCall } from "web-shared/testing";
 import { App } from "./app/App";
 import { looksLikeNeed } from "./features/catalog/intent";
@@ -57,6 +57,52 @@ describe("搜索与导购", () => {
     await userEvent.click(screen.getByRole("button", { name: "让导购对比" }));
     const table = await screen.findByRole("table");
     expect(within(table).getByText("68 × 48 cm")).toBeInTheDocument();
+  });
+
+  it("列表滚到底部后自动加载下一页", async () => {
+    const defaultObserver = globalThis.IntersectionObserver;
+    let callback: IntersectionObserverCallback | undefined;
+    class ControllableObserver {
+      constructor(cb: IntersectionObserverCallback) {
+        callback = cb;
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+      takeRecords() {
+        return [];
+      }
+    }
+    vi.stubGlobal("IntersectionObserver", ControllableObserver);
+    try {
+      const summary = (id: string, title: string) => ({
+        id,
+        merchantId: "merchant",
+        title,
+        category: "测试",
+        description: "",
+        images: [],
+        minPriceMinor: 100,
+        maxPriceMinor: 100,
+        currency: "CNY",
+      });
+      const { calls } = open("/", (call) => {
+        if (!call.path.startsWith("/api/v1/catalog/products")) return undefined;
+        const cursor = new URL(call.path, "http://localhost").searchParams.get("cursor");
+        return cursor
+          ? Response.json({ items: [summary("2", "第二页商品")], nextCursor: null })
+          : Response.json({ items: [summary("1", "第一页商品")], nextCursor: "1" });
+      });
+      expect(await screen.findByText("第一页商品")).toBeInTheDocument();
+      await waitFor(() => expect(callback).toBeDefined());
+      await act(async () => {
+        callback?.([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver);
+      });
+      expect(await screen.findByText("第二页商品")).toBeInTheDocument();
+      expect(calls.filter((call) => call.path.startsWith("/api/v1/catalog/products"))).toHaveLength(2);
+    } finally {
+      vi.stubGlobal("IntersectionObserver", defaultObserver);
+    }
   });
 });
 

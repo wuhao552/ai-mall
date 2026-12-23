@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import {
   AiMark,
@@ -46,6 +46,29 @@ export function HomePage() {
     getNextPageParam: (page) => page.nextCursor,
   });
   const items = products.data?.pages.flatMap((page) => page.items) ?? [];
+  const { fetchNextPage, hasNextPage, isFetchingNextPage, isFetchNextPageError } = products;
+  const loadMoreRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const node = loadMoreRef.current;
+    if (
+      !node ||
+      !hasNextPage ||
+      isFetchingNextPage ||
+      isFetchNextPageError ||
+      typeof IntersectionObserver === "undefined"
+    ) {
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) void fetchNextPage();
+      },
+      { rootMargin: "200px 0px" },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [fetchNextPage, hasNextPage, isFetchingNextPage, isFetchNextPageError]);
 
   const update = (next: { q?: string; category?: string }) => {
     const merged = { q: query, category, ...next };
@@ -159,14 +182,13 @@ export function HomePage() {
             />
           ))}
         </ul>
-        {products.hasNextPage && (
-          <Button
-            variant="outline"
-            disabled={products.isFetchingNextPage}
-            onClick={() => void products.fetchNextPage()}
-          >
-            加载更多
-          </Button>
+        {hasNextPage && (
+          <>
+            <div ref={loadMoreRef} aria-hidden="true" />
+            <Button variant="outline" disabled={isFetchingNextPage} onClick={() => void fetchNextPage()}>
+              {isFetchingNextPage ? "正在加载更多" : "加载更多"}
+            </Button>
+          </>
         )}
       </section>
 

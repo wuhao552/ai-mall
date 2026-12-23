@@ -96,9 +96,7 @@ describe("助手会话", () => {
   });
 
   it("模型没有生成可展示回答时提示可重试", async () => {
-    setup(() =>
-      sse(["error", { code: "LLM_EMPTY_RESPONSE", message: "模型输出为空", retryable: true }]),
-    );
+    setup(() => sse(["error", { code: "LLM_EMPTY_RESPONSE", message: "模型输出为空", retryable: true }]));
     await send("你好");
     expect(await screen.findByRole("alert")).toHaveTextContent("助手没有生成可展示的回答");
     expect(screen.getByRole("button", { name: "重试" })).toBeInTheDocument();
