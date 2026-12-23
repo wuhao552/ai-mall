@@ -7,7 +7,6 @@ import {
   Composer,
   DemoNotice,
   formatMoney,
-  StoreMark,
   useAssistant,
   useMediaQuery,
   type IconType,
@@ -31,12 +30,8 @@ function Header() {
   const count = cart.data?.totalQuantity ?? 0;
   return (
     <header className="sticky top-(--notice) z-30 flex h-15 items-center gap-2 border-b bg-background px-3 sm:gap-6 sm:px-5">
-      <Link
-        to="/"
-        aria-label="拾光优选生活馆首页"
-        className="flex shrink-0 items-center gap-2.5 font-semibold"
-      >
-        <StoreMark /> <span className="hidden tracking-tight md:inline">拾光优选生活馆</span>
+      <Link to="/" aria-label="商城首页" className="flex shrink-0 items-center font-semibold">
+        <span className="tracking-tight">商城</span>
       </Link>
       <nav aria-label="主导航" className="flex min-w-0 gap-0.5 sm:gap-1">
         {NAV.map(({ to, label, icon: Icon }) => (

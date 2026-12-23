@@ -78,15 +78,18 @@ def test_readyz_returns_problem_503_when_database_is_unavailable(app) -> None:
     assert "X-Request-Id" in response.headers
 
 
-def test_unimplemented_agent_and_internal_routes_return_404(app) -> None:
+def test_agent_and_internal_routes_require_credentials(app) -> None:
     with TestClient(app) as client:
         agent_response = client.get("/agent/v1/conversations")
-        internal_response = client.get("/internal/v1/events")
+        internal_response = client.post("/internal/v1/events", json={})
+        unknown_response = client.get("/agent/v1/does-not-exist")
 
-    assert agent_response.status_code == 404
-    assert agent_response.json()["code"] == "NOT_FOUND"
-    assert internal_response.status_code == 404
-    assert internal_response.json()["code"] == "NOT_FOUND"
+    assert agent_response.status_code == 401
+    assert agent_response.json()["code"] == "UNAUTHENTICATED"
+    assert internal_response.status_code == 401
+    assert internal_response.json()["code"] == "UNAUTHENTICATED"
+    assert unknown_response.status_code == 404
+    assert unknown_response.json()["code"] == "NOT_FOUND"
 
 
 def test_method_not_allowed_uses_problem_json(app) -> None:

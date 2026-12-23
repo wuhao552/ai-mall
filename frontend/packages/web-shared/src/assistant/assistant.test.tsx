@@ -95,6 +95,16 @@ describe("助手会话", () => {
     expect(screen.queryByRole("button", { name: "重试" })).not.toBeInTheDocument();
   });
 
+  it("模型没有生成可展示回答时提示可重试", async () => {
+    setup(() =>
+      sse(["error", { code: "LLM_EMPTY_RESPONSE", message: "模型输出为空", retryable: true }]),
+    );
+    await send("你好");
+    expect(await screen.findByRole("alert")).toHaveTextContent("助手没有生成可展示的回答");
+    expect(screen.getByRole("button", { name: "重试" })).toBeInTheDocument();
+    expect(screen.queryByText(/模型输出为空/)).not.toBeInTheDocument();
+  });
+
   it("回答期间重复提问只发送一次", async () => {
     const backend = setup(() => new Promise(() => undefined));
     await waitFor(() => expect(assistant.historyStatus).toBe("ready"));

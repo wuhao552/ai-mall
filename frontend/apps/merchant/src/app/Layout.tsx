@@ -1,7 +1,7 @@
 import { Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
-import { AiMark, AssistantPanel, cn, DemoNotice, StoreMark, useAssistant } from "web-shared";
+import { AiMark, AssistantPanel, cn, DemoNotice, useAssistant } from "web-shared";
 import { assistantCopy } from "../features/assistant/copy";
 import { isLow } from "../features/inventory/InventoryPage";
 import { CommandMenu } from "./CommandMenu";
@@ -112,12 +112,8 @@ export function Layout() {
       <DemoNotice />
       <div className="flex">
         <aside className="sticky top-(--notice) hidden h-[calc(100dvh-var(--notice))] w-[212px] shrink-0 flex-col gap-4 border-r bg-background px-3 py-4 lg:flex">
-          <Link to="/" className="flex items-center gap-2.5 px-1">
-            <StoreMark className="size-9" />
-            <span className="min-w-0 leading-tight">
-              <span className="block truncate font-semibold">拾光优选</span>
-              <span className="block text-[13px] text-muted-foreground">商家工作台</span>
-            </span>
+          <Link to="/" className="flex items-center px-1">
+            <span className="truncate font-semibold">商家运营</span>
           </Link>
           {command}
           <Navigation className="flex flex-col gap-0.5" />
@@ -126,8 +122,8 @@ export function Layout() {
         <div className="flex min-h-[calc(100dvh-var(--notice))] min-w-0 flex-1 flex-col">
           <header className="sticky top-(--notice) z-30 border-b bg-background lg:hidden">
             <div className="flex h-14 items-center gap-2 px-3">
-              <Link to="/" aria-label="回到今天">
-                <StoreMark />
+              <Link to="/" aria-label="商家运营首页" className="shrink-0">
+                <span className="whitespace-nowrap text-sm font-semibold">商家运营</span>
               </Link>
               {command}
               {!chatting && <AssistantToggle className="shrink-0" />}

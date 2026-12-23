@@ -98,7 +98,7 @@ def test_settings_mask_secrets_and_build_llm_config(
     assert config.base_url == "https://llm.example.invalid/apps/anthropic"
     assert config.temperature == 0.2
     assert config.timeout_seconds == 60.0
-    assert config.max_tokens == 2048
+    assert config.max_tokens == 8192
     assert config.max_retries == 2
 
     dumped = str(settings.model_dump())

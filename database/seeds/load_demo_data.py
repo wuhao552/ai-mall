@@ -21,7 +21,9 @@ from psycopg import sql
 from psycopg.types.json import Jsonb
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-IMAGE_DIR = PROJECT_ROOT / "frontend" / "public" / "media" / "products"
+IMAGE_DIR = (
+    PROJECT_ROOT / "frontend" / "apps" / "storefront" / "public" / "media" / "products"
+)
 
 EXPECTED_COMMERCE_TABLES = {
     "merchants",
@@ -55,6 +57,14 @@ PRODUCT_DOGBED_ID = "10000000-0000-4000-8000-000000000006"
 PRODUCT_AQUARIUM_ID = "10000000-0000-4000-8000-000000000007"
 PRODUCT_PUZZLE300_ID = "10000000-0000-4000-8000-000000000008"
 PRODUCT_POSTERS_ID = "10000000-0000-4000-8000-000000000009"
+PRODUCT_MONET_PRINT_ID = "10000000-0000-4000-8000-000000000010"
+PRODUCT_VANGOGH_PRINT_ID = "10000000-0000-4000-8000-000000000011"
+PRODUCT_HOKUSAI_PRINT_ID = "10000000-0000-4000-8000-000000000012"
+PRODUCT_WISTERIA_LAMP_ID = "10000000-0000-4000-8000-000000000013"
+PRODUCT_CERAMIC_MUG_ID = "10000000-0000-4000-8000-000000000014"
+PRODUCT_SILVER_COFFEE_POT_ID = "10000000-0000-4000-8000-000000000015"
+PRODUCT_VELVET_CUSHION_ID = "10000000-0000-4000-8000-000000000016"
+PRODUCT_CELADON_VASE_ID = "10000000-0000-4000-8000-000000000017"
 
 VARIANT_COFFEE_ID = "20000000-0000-4000-8000-000000000001"
 VARIANT_WEBCAM_ID = "20000000-0000-4000-8000-000000000002"
@@ -66,6 +76,18 @@ VARIANT_DOGBED_ID = "20000000-0000-4000-8000-000000000007"
 VARIANT_AQUARIUM_ID = "20000000-0000-4000-8000-000000000008"
 VARIANT_PUZZLE300_ID = "20000000-0000-4000-8000-000000000009"
 VARIANT_POSTERS_ID = "20000000-0000-4000-8000-000000000010"
+VARIANT_MONET_SMALL_ID = "20000000-0000-4000-8000-000000000011"
+VARIANT_MONET_LARGE_ID = "20000000-0000-4000-8000-000000000012"
+VARIANT_VANGOGH_SMALL_ID = "20000000-0000-4000-8000-000000000013"
+VARIANT_VANGOGH_LARGE_ID = "20000000-0000-4000-8000-000000000014"
+VARIANT_HOKUSAI_SMALL_ID = "20000000-0000-4000-8000-000000000015"
+VARIANT_HOKUSAI_LARGE_ID = "20000000-0000-4000-8000-000000000016"
+VARIANT_WISTERIA_LAMP_ID = "20000000-0000-4000-8000-000000000017"
+VARIANT_CERAMIC_MUG_ID = "20000000-0000-4000-8000-000000000018"
+VARIANT_SILVER_COFFEE_POT_ID = "20000000-0000-4000-8000-000000000019"
+VARIANT_VELVET_CUSHION_SMALL_ID = "20000000-0000-4000-8000-000000000020"
+VARIANT_VELVET_CUSHION_LARGE_ID = "20000000-0000-4000-8000-000000000021"
+VARIANT_CELADON_VASE_ID = "20000000-0000-4000-8000-000000000022"
 
 CART_ITEM_ID = "30000000-0000-4000-8000-000000000001"
 
@@ -417,6 +439,306 @@ PRODUCT_SPECS: tuple[dict[str, Any], ...] = (
                 "price_minor": 6900,
                 "available_qty": 40,
                 "safety_stock": 8,
+                "version": 1,
+            },
+        ),
+    },
+    {
+        "id": PRODUCT_MONET_PRINT_ID,
+        "title": "拾光 Gallery 莫奈《睡莲》装饰画",
+        "category": "装饰画",
+        "description": "莫奈晚年的《睡莲》以柔和笔触捕捉水面光影；无酸艺术纸微喷，适合客厅与书房。",
+        "attributes": {
+            "brand": "拾光",
+            "collection": "Gallery",
+            "artist": "Claude Monet",
+            "artwork": "Water Lilies (Agapanthus)",
+            "year": "c. 1915–26",
+            "medium": "无酸艺术纸微喷",
+            "frameIncluded": False,
+            "orientation": "横向",
+        },
+        "image": {
+            "key": "products/monet-water-lilies.webp",
+            "alt": "莫奈《睡莲》装饰画",
+            "width": 900,
+            "height": 419,
+        },
+        "variants": (
+            {
+                "id": VARIANT_MONET_SMALL_ID,
+                "sku": "SG-ART-001-S",
+                "title": "30 × 40 cm · 无框",
+                "attributes": {"size": "30 × 40 cm", "frame": "无框"},
+                "price_minor": 12900,
+                "available_qty": 20,
+                "safety_stock": 5,
+                "version": 1,
+            },
+            {
+                "id": VARIANT_MONET_LARGE_ID,
+                "sku": "SG-ART-001-L",
+                "title": "50 × 70 cm · 无框",
+                "attributes": {"size": "50 × 70 cm", "frame": "无框"},
+                "price_minor": 19900,
+                "available_qty": 6,
+                "safety_stock": 3,
+                "version": 1,
+            },
+        ),
+    },
+    {
+        "id": PRODUCT_VANGOGH_PRINT_ID,
+        "title": "拾光 Gallery 梵高《两棵白杨树》装饰画",
+        "category": "装饰画",
+        "description": "《两棵白杨树》以明亮而流动的笔触描绘圣雷米近郊的景色；适合作为空间视觉焦点。",
+        "attributes": {
+            "brand": "拾光",
+            "collection": "Gallery",
+            "artist": "Vincent van Gogh",
+            "artwork": "Two Poplars in the Alpilles near Saint-Rémy",
+            "year": "1889",
+            "medium": "无酸艺术纸微喷",
+            "frameIncluded": False,
+            "orientation": "竖向",
+        },
+        "image": {
+            "key": "products/van-gogh-poplars.webp",
+            "alt": "梵高《两棵白杨树》装饰画",
+            "width": 673,
+            "height": 900,
+        },
+        "variants": (
+            {
+                "id": VARIANT_VANGOGH_SMALL_ID,
+                "sku": "SG-ART-002-S",
+                "title": "30 × 40 cm · 无框",
+                "attributes": {"size": "30 × 40 cm", "frame": "无框"},
+                "price_minor": 13900,
+                "available_qty": 16,
+                "safety_stock": 5,
+                "version": 1,
+            },
+            {
+                "id": VARIANT_VANGOGH_LARGE_ID,
+                "sku": "SG-ART-002-L",
+                "title": "50 × 70 cm · 无框",
+                "attributes": {"size": "50 × 70 cm", "frame": "无框"},
+                "price_minor": 20900,
+                "available_qty": 4,
+                "safety_stock": 3,
+                "version": 1,
+            },
+        ),
+    },
+    {
+        "id": PRODUCT_HOKUSAI_PRINT_ID,
+        "title": "拾光 Gallery 葛饰北斋《凯风快晴》装饰画",
+        "category": "装饰画",
+        "description": "《富岳三十六景》中的“凯风快晴”以赤富士与盛夏积云构成明快画面，为空间添一份东方浮世绘气质。",
+        "attributes": {
+            "brand": "拾光",
+            "collection": "Gallery",
+            "artist": "Katsushika Hokusai",
+            "artwork": "South Wind, Clear Sky",
+            "year": "early 1830s",
+            "medium": "无酸艺术纸微喷",
+            "frameIncluded": False,
+            "orientation": "横向",
+        },
+        "image": {
+            "key": "products/hokusai-fuji.webp",
+            "alt": "葛饰北斋《凯风快晴》装饰画",
+            "width": 900,
+            "height": 617,
+        },
+        "variants": (
+            {
+                "id": VARIANT_HOKUSAI_SMALL_ID,
+                "sku": "SG-ART-003-S",
+                "title": "30 × 40 cm · 无框",
+                "attributes": {"size": "30 × 40 cm", "frame": "无框"},
+                "price_minor": 11900,
+                "available_qty": 24,
+                "safety_stock": 5,
+                "version": 1,
+            },
+            {
+                "id": VARIANT_HOKUSAI_LARGE_ID,
+                "sku": "SG-ART-003-L",
+                "title": "50 × 70 cm · 无框",
+                "attributes": {"size": "50 × 70 cm", "frame": "无框"},
+                "price_minor": 18900,
+                "available_qty": 10,
+                "safety_stock": 4,
+                "version": 1,
+            },
+        ),
+    },
+    {
+        "id": PRODUCT_WISTERIA_LAMP_ID,
+        "title": "拾光 Select 紫藤花彩玻台灯",
+        "category": "家居照明",
+        "description": "紫藤花冠造型的彩色玻璃灯罩，点亮后呈现蓝紫与暖黄交织的光影，适合书房、卧室和玄关。",
+        "attributes": {
+            "brand": "拾光",
+            "collection": "Select",
+            "material": "彩色玻璃 · 金属灯座",
+            "finish": "复古铜",
+            "lightColor": "暖光",
+            "heightCm": 43,
+            "diameterCm": 27,
+        },
+        "image": {
+            "key": "products/wisteria-lamp.webp",
+            "alt": "紫藤花彩色玻璃台灯",
+            "width": 688,
+            "height": 900,
+        },
+        "variants": (
+            {
+                "id": VARIANT_WISTERIA_LAMP_ID,
+                "sku": "SG-LMP-002",
+                "title": "紫藤花 · 暖光",
+                "attributes": {"color": "紫藤花", "lightColor": "暖光"},
+                "price_minor": 89900,
+                "available_qty": 6,
+                "safety_stock": 3,
+                "version": 1,
+            },
+        ),
+    },
+    {
+        "id": PRODUCT_CERAMIC_MUG_ID,
+        "title": "拾光 Select 曜黑陶瓷马克杯",
+        "category": "厨房器皿",
+        "description": "曜黑釉面搭配横向刻线，握感厚实；420ml 容量适合咖啡、茶和日常饮水。",
+        "attributes": {
+            "brand": "拾光",
+            "collection": "Select",
+            "material": "陶瓷",
+            "color": "曜黑",
+            "capacityMl": 420,
+            "dishwasherSafe": True,
+        },
+        "image": {
+            "key": "products/ceramic-mug.webp",
+            "alt": "曜黑陶瓷马克杯",
+            "width": 900,
+            "height": 723,
+        },
+        "variants": (
+            {
+                "id": VARIANT_CERAMIC_MUG_ID,
+                "sku": "SG-MUG-001",
+                "title": "曜黑 · 420ml",
+                "attributes": {"color": "曜黑", "capacityMl": 420},
+                "price_minor": 9900,
+                "available_qty": 30,
+                "safety_stock": 8,
+                "version": 1,
+            },
+        ),
+    },
+    {
+        "id": PRODUCT_SILVER_COFFEE_POT_ID,
+        "title": "拾光 Select 复古银质咖啡壶",
+        "category": "厨房器具",
+        "description": "壶身修长、手柄温润，复古银质外观适合手冲咖啡和下午茶，也可作为餐边柜摆件。",
+        "attributes": {
+            "brand": "拾光",
+            "collection": "Select",
+            "material": "银质外观 · 木质手柄",
+            "capacityMl": 800,
+            "style": "复古",
+        },
+        "image": {
+            "key": "products/silver-coffee-pot.webp",
+            "alt": "复古银质咖啡壶",
+            "width": 790,
+            "height": 900,
+        },
+        "variants": (
+            {
+                "id": VARIANT_SILVER_COFFEE_POT_ID,
+                "sku": "SG-POT-001",
+                "title": "复古银 · 800ml",
+                "attributes": {"color": "复古银", "capacityMl": 800},
+                "price_minor": 69900,
+                "available_qty": 5,
+                "safety_stock": 3,
+                "version": 1,
+            },
+        ),
+    },
+    {
+        "id": PRODUCT_VELVET_CUSHION_ID,
+        "title": "拾光 Select 波斯纹样丝绒抱枕套",
+        "category": "家居软装",
+        "description": "酒红底色配金色花纹，丝绒面料触感柔软；拉链开合，方便拆洗。",
+        "attributes": {
+            "brand": "拾光",
+            "collection": "Select",
+            "material": "丝绒",
+            "pattern": "波斯纹样",
+            "color": "酒红",
+        },
+        "image": {
+            "key": "products/velvet-cushion.webp",
+            "alt": "波斯纹样丝绒抱枕套",
+            "width": 483,
+            "height": 900,
+        },
+        "variants": (
+            {
+                "id": VARIANT_VELVET_CUSHION_SMALL_ID,
+                "sku": "SG-CSH-001-45",
+                "title": "45 × 45 cm",
+                "attributes": {"size": "45 × 45 cm"},
+                "price_minor": 15900,
+                "available_qty": 14,
+                "safety_stock": 4,
+                "version": 1,
+            },
+            {
+                "id": VARIANT_VELVET_CUSHION_LARGE_ID,
+                "sku": "SG-CSH-001-55",
+                "title": "55 × 55 cm",
+                "attributes": {"size": "55 × 55 cm"},
+                "price_minor": 18900,
+                "available_qty": 6,
+                "safety_stock": 3,
+                "version": 1,
+            },
+        ),
+    },
+    {
+        "id": PRODUCT_CELADON_VASE_ID,
+        "title": "拾光 Select 青瓷双耳花瓶",
+        "category": "家居装饰",
+        "description": "青釉温润，双耳造型取自传统器形；适合插放干花与枝材，也可单独陈列。",
+        "attributes": {
+            "brand": "拾光",
+            "collection": "Select",
+            "material": "青瓷",
+            "color": "青绿",
+            "heightCm": 28,
+        },
+        "image": {
+            "key": "products/celadon-vase.webp",
+            "alt": "青瓷双耳花瓶",
+            "width": 599,
+            "height": 893,
+        },
+        "variants": (
+            {
+                "id": VARIANT_CELADON_VASE_ID,
+                "sku": "SG-VAS-001",
+                "title": "青瓷绿 · 高 28 cm",
+                "attributes": {"color": "青瓷绿", "heightCm": 28},
+                "price_minor": 26900,
+                "available_qty": 9,
+                "safety_stock": 4,
                 "version": 1,
             },
         ),

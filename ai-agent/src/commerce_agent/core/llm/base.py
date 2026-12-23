@@ -60,7 +60,7 @@ class LLMConfig:
     base_url: str
     temperature: float = 0.2
     timeout_seconds: float = 60.0
-    max_tokens: int = 2048
+    max_tokens: int = 8192
     max_retries: int = 2
 
     def __post_init__(self) -> None:

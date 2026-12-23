@@ -12,7 +12,21 @@ from typing import Any
 
 REQUEST_ID_HEADER = "X-Request-Id"
 _LOGGER_NAME = "commerce_agent"
-_EXTRA_FIELDS = ("method", "path", "statusCode", "durationMs", "errorType")
+_EXTRA_FIELDS = (
+    "method",
+    "path",
+    "statusCode",
+    "durationMs",
+    "errorType",
+    "traceId",
+    "toolName",
+    "errorCode",
+    "triggerType",
+    "reason",
+    "eventType",
+    "conversationId",
+    "policyVersion",
+)
 _SECRET_PATTERNS = (
     re.compile(r"sk-[A-Za-z0-9._-]{12,}"),
     re.compile(

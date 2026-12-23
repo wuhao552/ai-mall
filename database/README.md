@@ -13,7 +13,7 @@
 
 - 双库迁移、`agent` 的 SQLAlchemy 2 ORM 模型和 14 张表的精简数据契约已落地；`commerce` 基线已用 Flyway CLI 在 PostgreSQL 16 上验证；T-05 已补真实 PostgreSQL 的 agent 迁移/约束自动化测试。
 - Spring Boot 启动时由 Flyway 校验/应用 `commerce` 迁移；T-04 已补齐真实 PostgreSQL 的迁移与约束测试（见下文“迁移与约束测试”）。
-- 演示种子 [`load_demo_data.py`](seeds/load_demo_data.py) 和 9 张商品图片已提前提供（后者带来源与授权记录）。
+- 演示种子 [`load_demo_data.py`](seeds/load_demo_data.py) 和 17 张商品图片已提前提供（后者带来源与授权记录）。
 - 已提供可直接导入的完整 SQL 快照 [`snapshots/commerce.sql`](snapshots/commerce.sql) 与 [`snapshots/agent.sql`](snapshots/agent.sql)，导入说明见 [`snapshots/README.md`](snapshots/README.md)。
 - `infra/postgres/init/`、Docker Compose、演示脚本和 CI 仍由 T-17 负责；业务 API 尚未实现，所以当前种子直接写库，并通过迁移里的 CHECK/唯一约束校验数据。
 
@@ -137,7 +137,7 @@ ai-agent/.venv/bin/python database/seeds/load_demo_data.py \
 - 未设置 `PGPASSWORD` 时脚本会交互询问密码；也可以在当前本地会话设置，切勿写入仓库。
 - 需使用已安装项目依赖的 Python（示例为 `ai-agent/.venv`），才能导入 `psycopg`。
 - 当前种子包含（均为虚构）：
-  - `commerce`：1 个商家、2 个客户（其中一个未同意主动触达）、9 个商品、10 个规格、1 条购物车条目、3 个订单、6 条事件、2 条待审批/历史变更、1 个促销和 1 个活动；
+  - `commerce`：1 个商家、2 个客户（其中一个未同意主动触达）、17 个商品、22 个规格、1 条购物车条目、3 个订单、6 条事件、2 条待审批/历史变更、1 个促销和 1 个活动；
   - `agent`：2 个会话、8 条消息、2 条记忆、3 条主动动作（其中 1 条因未同意被抑制）、6 条事件消费记录。
 - 固定 demo 主体：客户 `00000000-0000-0000-0000-000000000001`，商家 `00000000-0000-0000-0000-000000000002`。其余固定 ID 在脚本中集中定义。
 - 种子直接写库的原因是业务 API 尚未实现；T-17 接入完整服务后，联调路径仍应优先走业务 API。种子数据只使用迁移已定义的字段和约束，不改变 DDL。
@@ -151,7 +151,7 @@ ai-agent/.venv/bin/python database/seeds/load_demo_data.py \
 
 ## 商品图片
 
-- 图片文件位于 [`frontend/apps/storefront/public/media/products/`](../frontend/apps/storefront/public/media/products)，共 9 张；来源、作者、许可与演示商品对应关系见 [`IMAGE-CREDITS.md`](../frontend/apps/storefront/public/media/products/IMAGE-CREDITS.md)。
+- 图片文件位于 [`frontend/apps/storefront/public/media/products/`](../frontend/apps/storefront/public/media/products)，共 17 张；来源、作者、许可与演示商品对应关系见 [`IMAGE-CREDITS.md`](../frontend/apps/storefront/public/media/products/IMAGE-CREDITS.md)。
 - 素材为 CC0 1.0 或公有领域；种子商品使用虚构品牌和名称，不依赖外网图片。
 - 数据库不存图片二进制，也不建图片表；`products.images` 只保存 `key`、`alt`、`width`、`height` 的有序 JSONB 数组，第一项为主图。后端按 key 输出 `/media/products/...` URL。
 - 当前演示直接由前端静态目录提供这些文件；商家上传和对象存储属于后续扩展，届时保持 `key` 形状不变。

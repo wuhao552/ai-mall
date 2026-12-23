@@ -63,6 +63,8 @@ export function applyEvent(turn: Turn, message: AgentEvent): Turn {
 function errorCopy(code: string): string {
   if (code === "RATE_LIMITED") return "提问太频繁了，请稍等片刻再试。";
   if (code === "SERVICE_UNAVAILABLE") return "助手暂时不可用，请稍后重试。页面上的其他功能不受影响。";
+  if (code === "LLM_RESPONSE_TRUNCATED") return "回答超出输出上限，请稍后重试，或把问题拆小一些再问。";
+  if (code === "LLM_EMPTY_RESPONSE") return "助手没有生成可展示的回答，请稍后重试。";
   return "助手没能完成这次回答。页面上的其他功能不受影响。";
 }
 

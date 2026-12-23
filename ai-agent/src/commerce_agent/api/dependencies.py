@@ -11,10 +11,18 @@ from uuid import UUID
 from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from commerce_agent.agents.registry import build_proactive_engine
 from commerce_agent.api.errors import ApiError
+from commerce_agent.clients import BackendClient
 from commerce_agent.core.config import Settings
 from commerce_agent.core.llm import LLMService
 from commerce_agent.db import Database
+from commerce_agent.memory.service import MemoryService
+from commerce_agent.memory.store import MemoryStore
+from commerce_agent.proactive.engine import ProactiveEngine
+from commerce_agent.proactive.store import ProactiveStore
+from commerce_agent.services.agent_runtime import AgentRuntime
+from commerce_agent.services.conversation_store import ConversationStore
 
 ActorRole = Literal["customer", "merchant"]
 
@@ -49,6 +57,47 @@ async def get_db_session(
 
 
 SettingsDependency = Annotated[Settings, Depends(get_settings)]
+
+
+def get_backend(request: Request) -> BackendClient:
+    return cast(BackendClient, request.app.state.backend)
+
+
+def get_agent_runtime(request: Request) -> AgentRuntime:
+    return cast(AgentRuntime, request.app.state.agent_runtime)
+
+
+def get_conversation_store(
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> ConversationStore:
+    return ConversationStore(session)
+
+
+def get_memory_store(
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> MemoryStore:
+    return MemoryStore(session)
+
+
+def get_proactive_store(
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> ProactiveStore:
+    return ProactiveStore(session)
+
+
+def get_memory_service(
+    store: Annotated[MemoryStore, Depends(get_memory_store)],
+    backend: Annotated[BackendClient, Depends(get_backend)],
+) -> MemoryService:
+    return MemoryService(store=store, backend=backend)
+
+
+def get_proactive_engine(
+    store: Annotated[ProactiveStore, Depends(get_proactive_store)],
+    backend: Annotated[BackendClient, Depends(get_backend)],
+    settings: SettingsDependency,
+) -> ProactiveEngine:
+    return build_proactive_engine(store=store, backend=backend, settings=settings)
 
 
 def _parse_demo_uuid(value: str, header_name: str) -> UUID:

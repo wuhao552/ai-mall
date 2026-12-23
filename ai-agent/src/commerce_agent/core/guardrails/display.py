@@ -15,6 +15,7 @@ ALLOWED_UI_BLOCK_TYPES = frozenset(
     {
         "product_cards",
         "product_comparison",
+        "shopping_plan",
         "order_summary",
         "checkout_handoff",
         "store_policy",
