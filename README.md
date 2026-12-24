@@ -3,7 +3,7 @@
 **Proactive Commerce** 是一个面向消费者与商家的双角色电商智能体系统。消费者侧由导购 Agent 基于店铺真实数据提供商品发现、比较、成套推荐、购物车与结账交接，并在合适的时机给出站内主动提醒；商家侧由运营 Agent 提供经营洞察和运营建议，商品、库存、促销与活动的变更必须经人工审批后才会生效。
 
 > [!IMPORTANT]
-> 当前状态（2026-12-23）：Spring Boot 后端、AI Agent 服务（导购与商家 Agent、会话与 SSE、记忆、主动引擎）以及 React 双端界面均已实现，并在本机与真实 Spring Boot、AI 服务、真实 LLM 和双端界面完成联调；真实模式与演示模式均可用。尚未完成：容器化、CI、可重复演示脚本与全量端到端验收；生产级认证、支付等不在首版范围内。各模块详情见 [`backend/README.md`](backend/README.md)、[`ai-agent/README.md`](ai-agent/README.md)、[`frontend/README.md`](frontend/README.md) 和 [`database/README.md`](database/README.md)。
+> 当前状态（2026-12-23）：Spring Boot 后端、AI Agent 服务（导购与商家 Agent、会话与 SSE、记忆、主动引擎）以及 React 双端界面均已实现，并在本机与真实 Spring Boot、AI 服务、真实 LLM 和双端界面完成联调；真实模式与演示模式均可用。尚未完成：容器化、CI 与全量端到端验收；生产级认证、支付等不在首版范围内。本地可用根目录 `./start.sh` 一键启动 Spring Boot、AI 服务和双前端（见“快速开始”）。各模块详情见 [`backend/README.md`](backend/README.md)、[`ai-agent/README.md`](ai-agent/README.md)、[`frontend/README.md`](frontend/README.md) 和 [`database/README.md`](database/README.md)。
 
 ## 界面预览
 
@@ -97,6 +97,29 @@
 - Node.js 22.12+ 与 pnpm（`npm install -g pnpm@12.30.1`）
 - PostgreSQL 16+
 - 一个兼容 Anthropic Messages 协议的模型端点与 API Key（默认示例使用千问 AI 平台的 Anthropic 兼容端点调用 DeepSeek）
+
+### 一键启动前后端与 AI 服务
+
+准备好 `.env`（见下方第 1 步）并确保 PostgreSQL 中已创建 `commerce`、`agent` 数据库后，在仓库根目录运行（Linux / WSL）：
+
+```bash
+./start.sh
+```
+
+脚本会自动完成以下步骤：
+
+1. 检查 `.env` 必填配置、Java / Python / Node / pnpm 以及 8080、8000、5173、5174（含自定义 `BACKEND_PORT`、`AI_SERVICE_PORT`）端口占用；端口已被占用时会直接报错，不会杀掉已有进程。
+2. 检查 PostgreSQL 中 `commerce` 与 `agent` 数据库连通性，必要时补齐 AI 的 `.venv` / 依赖与前端的 `node_modules`，执行幂等的 `alembic upgrade head`。
+3. 执行 `./mvnw -q -DskipTests package` 打包后端并以 `local` profile 启动 jar（启动时 Flyway 自动应用 `commerce` 迁移），同时启动 AI 服务（`uvicorn`）和双前端（`pnpm dev`）。
+4. 轮询后端 `/readyz`、AI `/readyz` 和两个前端页面直到就绪（默认超时 180 秒，可用 `STARTUP_TIMEOUT_SECONDS` 调整），再打印访问地址并保持前台运行。
+
+- 消费者端：`http://localhost:5173/`
+- 商家端：`http://localhost:5174/merchant/`
+- 运行日志：`logs/backend.log`、`logs/ai-agent.log`、`logs/frontend.log`（每次运行脚本会重新清空，可用 `tail -f` 查看）。
+- 停止：在该终端按 `Ctrl+C`，脚本只停止本次启动的服务进程组，不会停止外部 PostgreSQL，也不会清空数据库数据。
+- 边界：脚本不负责启动 PostgreSQL、建库或导入快照/种子；首次准备数据库请按下面第 2 步操作。若 `.env` 修改了 `BACKEND_PORT` / `AI_SERVICE_PORT`，请同步调整 `.env` 中对应的 `AI_SERVICE_BASE_URL`、`BACKEND_INTERNAL_URL`、`VITE_API_TARGET` 和 `VITE_AGENT_TARGET`。
+
+下面第 1–5 步仍可单独手工执行，便于调试单个服务。
 
 ### 1. 配置环境变量
 
@@ -201,6 +224,7 @@ pnpm dev:demo
 ├── database/                双库迁移、演示种子、SQL 快照与数据库说明
 ├── assets/screenshots/      README 使用的界面截图
 ├── AGENTS.md                Agent 协作规则与硬性边界
+├── start.sh                 Linux/WSL 一键启动 Spring Boot、AI 服务和双前端
 ├── README.md
 └── 参考项目-commerce-agents/ 只读参考实现（不参与构建，已被 .gitignore 排除）
 ```

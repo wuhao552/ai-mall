@@ -31,6 +31,15 @@ pnpm dev
 - 消费者端：`http://localhost:5173/`
 - 商家端：`http://localhost:5174/merchant/`
 
+也可以使用启动脚本一键启动真实前端（Linux / macOS / WSL，可从任意目录调用，缺少 `node_modules` 时会先执行 `pnpm install --frozen-lockfile`）：
+
+```bash
+cd frontend
+./start.sh
+```
+
+脚本固定执行 `pnpm dev`，同时启动消费者端和商家端并代理到真实后端，不会进入演示模式，也不会自动启动后端或 AI 服务；如需同时启动 Spring Boot、AI 服务和双前端，请在仓库根目录运行 `./start.sh`（详见根目录 [`README.md`](../README.md)）；如需演示模式仍使用 `pnpm dev:demo`。
+
 演示模式只替换网络层：页面、契约类型和错误处理与真实模式相同，助手回复来自固定脚本，不是模型结果。页面顶部始终显示“演示模式”。数据存在浏览器本地，可点“重置数据”恢复。`pnpm build` 的产物不包含演示代码。
 
 ## AI 在界面里的位置
