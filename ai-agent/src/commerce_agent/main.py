@@ -71,7 +71,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         backend: BackendClient | None = None
         scheduler_task: asyncio.Task[None] | None = None
         try:
-            app.state.llm = build_llm_service(current_settings.llm_config())
+            app.state.llm = build_llm_service(
+                current_settings.llm_config(),
+                fallback=current_settings.llm_fallback_config(),
+            )
             backend = BackendClient(
                 base_url=str(current_settings.backend_internal_url).rstrip("/"),
                 internal_token=current_settings.internal_backend_token.get_secret_value(),

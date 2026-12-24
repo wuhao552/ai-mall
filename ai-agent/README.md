@@ -29,8 +29,9 @@ FastAPI + LangChain 的 Agent 服务，Python 包 `commerce_agent`，源码位�
 
 - 同一协议内更换模型：只改 `LLM_MODEL`（必要时改 `LLM_BASE_URL`）。
 - 更换协议/供应商：在 `core/llm/` 增加适配器并在 `registry.py` 注册工厂，Agent 与会话代码不改。
+- 主备切换：配置 `LLM_FALLBACK_PROVIDER`、`LLM_FALLBACK_MODEL`、`LLM_FALLBACK_API_KEY`、`LLM_FALLBACK_BASE_URL`（四项必须同时配置）。主模型在尚未输出任何分片前调用失败（超时、限流、认证、5xx 等）时，会自动用相同消息和工具绑定调用备用模型一次并记录 `llm_fallback_used` 日志；若已经输出部分文本则直接返回错误，避免拼接两段回答。备用模型复用主模型的温度、超时、输出上限与重试配置。
 
-当前默认示例使用千问AI平台的 Anthropic 兼容端点，模型为 `deepseek-v4.1-flash-1214`。该平台 API Key 按地域创建，示例地址对应华北 2（北京）；其他地域需同时替换 `LLM_BASE_URL` 和同地域的 Key。参考：[Anthropic Messages API](https://platform.qianwenai.com/docs/api-reference/chat/anthropic)、[DeepSeek 模型接入](https://platform.qianwenai.com/docs/developer-guides/third-party-models/deepseek)。
+默认 `.env.example` 主模型为 DeepSeek 官方 Anthropic 兼容端点（`LLM_THINKING=disabled`、`LLM_EFFORT=high`），备用模型示例为千问AI平台的 Anthropic 兼容端点并复用同一组思考模式与推理强度配置。参考：[DeepSeek Anthropic API](https://api-docs.deepseek.com/guides/anthropic_api)、[千问 Anthropic Messages API](https://platform.qianwenai.com/docs/api-reference/chat/anthropic)。
 
 ### 服务基础
 
@@ -127,10 +128,16 @@ cp ../.env.example .env
 | `LLM_MODEL` | 是 | — | 模型 ID，示例为 `deepseek-v4.1-flash-1214` |
 | `LLM_API_KEY` | 是 | — | 模型平台 API Key，禁止写入代码或提交 |
 | `LLM_BASE_URL` | 是 | — | Anthropic 兼容端点，示例见 `.env.example` |
+| `LLM_THINKING` | 否 | — | 思考模式：`enabled`、`disabled` 或 `adaptive`；留空则不在请求中携带 `thinking`（DeepSeek 官方端点此时默认启用 thinking） |
+| `LLM_EFFORT` | 否 | — | 推理强度：`none`、`minimal`、`low`、`medium`、`high`、`xhigh`、`ultra` 或 `max`；留空则不携带 `output_config.effort` |
 | `LLM_TEMPERATURE` | 否 | `0.2` | 范围 `[0, 2)`；部分供应商在思考模式下会忽略该参数 |
 | `LLM_TIMEOUT_SECONDS` | 否 | `60` | 单次模型请求超时 |
 | `LLM_MAX_TOKENS` | 否 | `8192` | 单次模型输出上限（含供应商定义的思考 token）；思考型模型需要留足额度，否则可能在生成可见回答前被截断 |
 | `LLM_MAX_RETRIES` | 否 | `2` | 模型 SDK 的网络/5xx 重试次数，范围 0–10 |
+| `LLM_FALLBACK_PROVIDER` | 否 | — | 备用模型 provider；与 `MODEL`、`API_KEY`、`BASE_URL` 同时配置或同时留空 |
+| `LLM_FALLBACK_MODEL` | 否 | — | 备用模型 ID |
+| `LLM_FALLBACK_API_KEY` | 否 | — | 备用模型 API Key，禁止写入代码或提交 |
+| `LLM_FALLBACK_BASE_URL` | 否 | — | 备用模型 Anthropic 兼容端点 |
 
 启动时会校验必填项、数据库协议、provider 是否已注册以及密钥配置；缺失或非法时直接失败。两个内部令牌必须不同。
 

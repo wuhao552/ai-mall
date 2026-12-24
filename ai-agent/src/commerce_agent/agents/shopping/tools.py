@@ -212,18 +212,33 @@ def _product_detail_out(product: dict[str, Any]) -> ProductDetailOut:
     )
 
 
+# ########################################################################
+# 商品查询工具：商品搜索与商品详情
+# 调用入口：模型提出工具调用后，由 AgentRuntime 执行本模块中的函数
+# 调用关系：AgentRuntime -> 本文件工具 -> BackendClient -> Java 内部接口
+# 数据说明：商品名称、价格与库存等字段来自 Java 后端响应，不在工具内自行计算
+# ########################################################################
 async def search_products(ctx: ToolContext, args: SearchProductsArgs) -> ToolOutcome:
+    """搜索当前客户可以购买的商品，并把 Java 返回的数据整理成模型可用的结果。
+
+    调用入口：模型提出工具调用后，由 AgentRuntime 执行本函数。
+    数据来源：ctx.backend 通过 HTTP 请求 Java，本函数不直接连接业务数据库。
+    返回值：ToolOutcome 中的结构化商品列表，稍后由运行时回传给模型。
+    """
+    # 1. 把关键词、分类等查询条件交给 Java；当前客户身份来自会话绑定的 ctx.actor。
     page = await ctx.backend.search_products(
         ctx.actor, q=args.q, category=args.category, limit=args.limit
     )
     items: list[ProductSearchItem] = []
     next_cursor: str | None = None
+    # 2. 把 Java 的 JSON 结果转换为 Pydantic 结构，顺便清理过长的文本字段。
     if isinstance(page, dict):
         raw_next = page.get("nextCursor")
         next_cursor = raw_next if isinstance(raw_next, str) else None
         for product in page.get("items") or []:
             if not isinstance(product, dict) or product.get("id") is None:
                 continue
+            # 记录“后端确实返回过这个商品 ID”，供后面的展示防虚构检查使用。
             ctx.seen_products.add(str(product["id"]))
             items.append(
                 ProductSearchItem(
@@ -237,10 +252,13 @@ async def search_products(ctx: ToolContext, args: SearchProductsArgs) -> ToolOut
                     imageUrl=product_image_url(product),
                 )
             )
+    # 3. 返回给运行时，由运行时把结果写回模型消息，模型再据此组织回答。
     return ToolOutcome(data=SearchProductsOutput(items=items, nextCursor=next_cursor))
 
 
 async def get_product(ctx: ToolContext, args: GetProductArgs) -> ToolOutcome:
+    """按商品 ID 查询单件商品详情，数据来源同样是 Java 后端。"""
+    # ctx.actor 决定以哪个客户身份查询；模型不能通过参数换成其他客户。
     product = await ctx.backend.get_product(ctx.actor, args.productId)
     ctx.remember_product(product)
     return ToolOutcome(data=_product_detail_out(product))

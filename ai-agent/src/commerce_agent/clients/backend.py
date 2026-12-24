@@ -184,6 +184,12 @@ class BackendClient:
     async def get_store_policies(self, actor: ActorLike) -> list[dict[str, Any]]:
         return await self._request("GET", "/internal/v1/store-policies", actor=actor, retry=True)
 
+    # ########################################################################
+    # 商品查询 HTTP 客户端：通过内部接口访问 Spring Boot
+    # 调用方：shopping/tools.py 中的商品查询工具
+    # 请求地址：/internal/v1/catalog/products 及其按 ID 查询路径
+    # 公共逻辑：_request 统一处理服务令牌、主体身份、超时、重试和错误映射
+    # ########################################################################
     async def search_products(
         self,
         actor: ActorLike,
@@ -193,15 +199,19 @@ class BackendClient:
         limit: int | None = None,
         cursor: str | None = None,
     ) -> dict[str, Any]:
+        """请求 Java 的商品搜索接口，对应 URL：/internal/v1/catalog/products。"""
         return await self._request(
             "GET",
             "/internal/v1/catalog/products",
             actor=actor,
+            # 查询条件放进 URL query string；值为 None 的参数会由 _clean_params 去掉。
             params={"q": q, "category": category, "limit": limit, "cursor": cursor},
+            # 查询商品是只读操作，网络临时失败时允许按配置重试。
             retry=True,
         )
 
     async def get_product(self, actor: ActorLike, product_id: UUID) -> dict[str, Any]:
+        """按商品 ID 请求 Java 的商品详情接口，product_id 放在 URL 路径中。"""
         return await self._request(
             "GET", f"/internal/v1/catalog/products/{product_id}", actor=actor, retry=True
         )

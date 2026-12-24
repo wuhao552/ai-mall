@@ -93,7 +93,17 @@ class Settings(BaseSettings):
     llm_model: str
     llm_api_key: SecretStr
     llm_base_url: AnyHttpUrl
+    # 可选的备用模型：主模型调用失败时按原样重试一次备用端点。四项必须同时配置。
+    llm_fallback_provider: str | None = None
+    llm_fallback_model: str | None = None
+    llm_fallback_api_key: SecretStr | None = None
+    llm_fallback_base_url: AnyHttpUrl | None = None
     llm_temperature: float = Field(default=0.2, ge=0.0, lt=2.0)
+    # 显式控制 Anthropic 兼容端的思考模式与推理强度；留空则不传对应字段。
+    llm_thinking: Literal["enabled", "disabled", "adaptive"] | None = None
+    llm_effort: Literal[
+        "none", "minimal", "low", "medium", "high", "xhigh", "ultra", "max"
+    ] | None = None
     llm_timeout_seconds: float = Field(default=60.0, gt=0.0)
     # 思考型模型（如 DeepSeek）的思考 token 也计入 max_tokens；默认值过小会在
     # 输出可见回答前被截断，运行时再把空回复当作成功回合。给足额并保留可配置。
@@ -158,6 +168,54 @@ class Settings(BaseSettings):
             raise ValueError("LLM 配置不能为空。")
         return normalized
 
+    @field_validator(
+        "llm_fallback_provider",
+        "llm_fallback_model",
+        "llm_fallback_api_key",
+        "llm_fallback_base_url",
+        mode="before",
+    )
+    @classmethod
+    def _blank_fallback_to_none(cls, value: object) -> object:
+        """备用模型全部可选；空字符串视为未配置。"""
+
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
+
+    @field_validator("llm_thinking", "llm_effort", mode="before")
+    @classmethod
+    def _blank_thinking_to_none(cls, value: object) -> object:
+        """思考模式与推理强度留空时视为未配置。"""
+
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
+
+    @field_validator("llm_fallback_provider")
+    @classmethod
+    def _normalize_fallback_provider(cls, value: str | None) -> str | None:
+        return None if value is None else value.strip().lower()
+
+    @field_validator("llm_fallback_model")
+    @classmethod
+    def _validate_fallback_model(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("LLM_FALLBACK_MODEL 不能为空。")
+        return normalized
+
+    @field_validator("llm_fallback_api_key")
+    @classmethod
+    def _validate_fallback_secret(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is None:
+            return None
+        if not value.get_secret_value().strip():
+            raise ValueError("LLM_FALLBACK_API_KEY 不能为空。")
+        return value
+
     @field_validator("llm_provider")
     @classmethod
     def _normalize_provider(cls, value: str) -> str:
@@ -188,6 +246,23 @@ class Settings(BaseSettings):
         if (self.proactive_quiet_hours_start is None) != (self.proactive_quiet_hours_end is None):
             raise ValueError(
                 "PROACTIVE_QUIET_HOURS_START 与 PROACTIVE_QUIET_HOURS_END 必须同时设置或同时为空。"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _validate_fallback_pair(self) -> Settings:
+        fallback_fields = (
+            self.llm_fallback_provider,
+            self.llm_fallback_model,
+            self.llm_fallback_api_key,
+            self.llm_fallback_base_url,
+        )
+        if any(field is not None for field in fallback_fields) and any(
+            field is None for field in fallback_fields
+        ):
+            raise ValueError(
+                "备用模型配置不完整：LLM_FALLBACK_PROVIDER、LLM_FALLBACK_MODEL、"
+                "LLM_FALLBACK_API_KEY、LLM_FALLBACK_BASE_URL 必须同时设置。"
             )
         return self
 
@@ -224,4 +299,27 @@ class Settings(BaseSettings):
             timeout_seconds=self.llm_timeout_seconds,
             max_tokens=self.llm_max_tokens,
             max_retries=self.llm_max_retries,
+            thinking=self.llm_thinking,
+            effort=self.llm_effort,
+        )
+
+    def llm_fallback_config(self) -> LLMConfig | None:
+        if (
+            self.llm_fallback_provider is None
+            or self.llm_fallback_model is None
+            or self.llm_fallback_api_key is None
+            or self.llm_fallback_base_url is None
+        ):
+            return None
+        return LLMConfig(
+            provider=self.llm_fallback_provider,
+            model=self.llm_fallback_model,
+            api_key=self.llm_fallback_api_key,
+            base_url=str(self.llm_fallback_base_url).rstrip("/"),
+            temperature=self.llm_temperature,
+            timeout_seconds=self.llm_timeout_seconds,
+            max_tokens=self.llm_max_tokens,
+            max_retries=self.llm_max_retries,
+            thinking=self.llm_thinking,
+            effort=self.llm_effort,
         )

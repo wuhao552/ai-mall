@@ -100,6 +100,8 @@ def test_settings_mask_secrets_and_build_llm_config(
     assert config.timeout_seconds == 60.0
     assert config.max_tokens == 8192
     assert config.max_retries == 2
+    assert config.thinking is None
+    assert config.effort is None
 
     dumped = str(settings.model_dump())
     assert "test-api-key" not in dumped
@@ -134,3 +136,135 @@ def test_database_settings_only_need_database_url() -> None:
     )
 
     assert settings.agent_database_url.get_secret_value().startswith("postgresql+psycopg://")
+
+
+def _fallback_kwargs(**overrides: object) -> dict[str, object]:
+    values: dict[str, object] = {
+        "llm_fallback_provider": "  ANTHROPIC  ",
+        "llm_fallback_model": "backup-model",
+        "llm_fallback_api_key": "backup-api-key",
+        "llm_fallback_base_url": "https://backup.example.invalid/anthropic/",
+    }
+    values.update(overrides)
+    return values
+
+
+def test_fallback_llm_config_is_optional_and_validated(
+    settings_kwargs: Mapping[str, object],
+) -> None:
+    default_settings = Settings(_env_file=None, **settings_kwargs)
+    assert default_settings.llm_fallback_config() is None
+
+    blank_settings = Settings(
+        _env_file=None,
+        **settings_kwargs,
+        llm_fallback_provider=" ",
+        llm_fallback_model="",
+        llm_fallback_api_key="",
+        llm_fallback_base_url="",
+    )
+    assert blank_settings.llm_fallback_config() is None
+
+    kwargs = dict(settings_kwargs)
+    kwargs.update(_fallback_kwargs())
+    settings = Settings(_env_file=None, **kwargs)
+    config = settings.llm_fallback_config()
+    assert config is not None
+    assert config.provider == "anthropic"
+    assert config.model == "backup-model"
+    assert config.api_key.get_secret_value() == "backup-api-key"
+    assert config.base_url == "https://backup.example.invalid/anthropic"
+    assert config.temperature == settings.llm_config().temperature
+    assert config.timeout_seconds == settings.llm_config().timeout_seconds
+    assert config.max_tokens == settings.llm_config().max_tokens
+    assert config.max_retries == settings.llm_config().max_retries
+    assert config.thinking == settings.llm_config().thinking
+    assert config.effort == settings.llm_config().effort
+    assert "backup-api-key" not in str(settings.model_dump())
+
+
+def test_thinking_and_effort_settings(
+    settings_kwargs: Mapping[str, object],
+) -> None:
+    default_settings = Settings(_env_file=None, **settings_kwargs)
+    assert default_settings.llm_config().thinking is None
+    assert default_settings.llm_config().effort is None
+
+    blank_settings = Settings(
+        _env_file=None,
+        **settings_kwargs,
+        llm_thinking=" ",
+        llm_effort="",
+    )
+    assert blank_settings.llm_config().thinking is None
+    assert blank_settings.llm_config().effort is None
+
+    kwargs = dict(settings_kwargs)
+    kwargs.update({"llm_thinking": "disabled", "llm_effort": "high"})
+    settings = Settings(_env_file=None, **kwargs)
+    config = settings.llm_config()
+    assert config.thinking == "disabled"
+    assert config.effort == "high"
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("llm_thinking", "auto"),
+        ("llm_thinking", "off"),
+        ("llm_effort", "extreme"),
+    ],
+)
+def test_invalid_thinking_and_effort_are_rejected(
+    settings_kwargs: Mapping[str, object],
+    field: str,
+    value: object,
+) -> None:
+    kwargs = dict(settings_kwargs)
+    kwargs[field] = value
+
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, **kwargs)
+
+
+@pytest.mark.parametrize(
+    "missing_field",
+    [
+        "llm_fallback_provider",
+        "llm_fallback_model",
+        "llm_fallback_api_key",
+        "llm_fallback_base_url",
+    ],
+)
+def test_partial_fallback_config_is_rejected(
+    settings_kwargs: Mapping[str, object],
+    missing_field: str,
+) -> None:
+    kwargs = dict(settings_kwargs)
+    fallback = _fallback_kwargs()
+    fallback.pop(missing_field)
+    kwargs.update(fallback)
+
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, **kwargs)
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("llm_fallback_provider", "   "),
+        ("llm_fallback_model", "   "),
+        ("llm_fallback_api_key", "   "),
+        ("llm_fallback_base_url", "not-a-url"),
+    ],
+)
+def test_invalid_fallback_field_is_rejected(
+    settings_kwargs: Mapping[str, object],
+    field: str,
+    value: object,
+) -> None:
+    kwargs = dict(settings_kwargs)
+    kwargs.update(_fallback_kwargs(**{field: value}))
+
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, **kwargs)

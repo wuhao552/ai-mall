@@ -6,6 +6,11 @@ from dataclasses import dataclass
 
 from pydantic import SecretStr
 
+THINKING_TYPES = frozenset({"enabled", "disabled", "adaptive"})
+EFFORT_LEVELS = frozenset(
+    {"none", "minimal", "low", "medium", "high", "xhigh", "ultra", "max"}
+)
+
 
 class LLMError(Exception):
     """所有模型调用错误的基类。
@@ -62,6 +67,9 @@ class LLMConfig:
     timeout_seconds: float = 60.0
     max_tokens: int = 8192
     max_retries: int = 2
+    # 显式控制 Anthropic 兼容端的思考模式与推理强度；None 表示不在请求中携带该字段。
+    thinking: str | None = None
+    effort: str | None = None
 
     def __post_init__(self) -> None:
         if not self.provider.strip():
@@ -80,3 +88,7 @@ class LLMConfig:
             raise LLMConfigurationError("LLM max_tokens 必须大于 0。")
         if not 0 <= self.max_retries <= 10:
             raise LLMConfigurationError("LLM max_retries 必须在 0 到 10 之间。")
+        if self.thinking is not None and self.thinking not in THINKING_TYPES:
+            raise LLMConfigurationError("LLM thinking 只能是 enabled、disabled 或 adaptive。")
+        if self.effort is not None and self.effort not in EFFORT_LEVELS:
+            raise LLMConfigurationError("LLM effort 取值不在支持范围内。")

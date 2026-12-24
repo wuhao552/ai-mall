@@ -127,7 +127,7 @@
 cp .env.example .env
 ```
 
-按本机环境填写 `.env`：数据库连接（`SPRING_DATASOURCE_*`、`AGENT_DATABASE_URL`）、两个不同的内部令牌（`INTERNAL_BACKEND_TOKEN`、`INTERNAL_AGENT_TOKEN`）以及 `LLM_MODEL`、`LLM_BASE_URL`、`LLM_API_KEY`。`.env` 已被 `.gitignore` 忽略，不要提交真实密钥。Spring Boot 与 AI 服务不会自动读取仓库根目录的 `.env`，启动前需要在当前 shell 中导出；前端 Vite 会自动读取根目录 `.env`。
+按本机环境填写 `.env`：数据库连接（`SPRING_DATASOURCE_*`、`AGENT_DATABASE_URL`）、两个不同的内部令牌（`INTERNAL_BACKEND_TOKEN`、`INTERNAL_AGENT_TOKEN`）以及 `LLM_MODEL`、`LLM_BASE_URL`、`LLM_API_KEY`（可选备用模型 `LLM_FALLBACK_*`）。`.env` 已被 `.gitignore` 忽略，不要提交真实密钥。Spring Boot 与 AI 服务不会自动读取仓库根目录的 `.env`，启动前需要在当前 shell 中导出；前端 Vite 会自动读取根目录 `.env`。
 
 ### 2. 准备数据库
 

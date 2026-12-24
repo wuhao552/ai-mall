@@ -206,6 +206,7 @@ class ProactivePolicy:
     def evaluate(self, candidate: ProactiveCandidate) -> PolicyDecision:
         """按固定顺序应用全部策略，返回第一个拒绝原因。"""
 
+        # 检查顺序是策略契约的一部分，返回的原因对应最先命中的约束。
         checks = (
             self.check_unsubscribe,
             self.check_consent,
@@ -219,5 +220,6 @@ class ProactivePolicy:
         for check in checks:
             decision = check(candidate)
             if not decision.allowed:
+                # 调用方会把拒绝原因持久化到动作上，供审计和前端解释使用。
                 return decision
         return self._allow()

@@ -50,6 +50,7 @@ public class OutboxDeliveryService {
     public void deliver(UUID eventId) {
         Objects.requireNonNull(eventId, "eventId");
         Instant now = Instant.now();
+        // 锁定可投递记录；已被其他实例领取的事件不会重复占用。
         OutboxEvent event = repository.lockDeliverable(eventId, now).orElse(null);
         if (event == null) {
             return;
@@ -58,6 +59,7 @@ public class OutboxDeliveryService {
         event.setAttempts(attempts);
         event.setUpdatedAt(now);
         try {
+            // 业务数据与 Outbox 已先行落库；只有 2xx 才确认成功，其余异常进入有界退避。
             restClient.post()
                     .uri("/internal/v1/events")
                     .header(CommonHeaders.INTERNAL_TOKEN, internalToken)

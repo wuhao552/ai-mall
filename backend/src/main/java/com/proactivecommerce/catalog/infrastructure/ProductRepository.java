@@ -13,8 +13,27 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+// ########################################################################
+// 商品数据访问接口：ProductRepository
+// 调用关系：InternalCatalogController -> CatalogService -> ProductRepository
+// 查询方式：@Query 使用 JPQL 描述业务查询，JpaRepository 提供基础读写方法
+// 数据边界：本层返回持久层实体，响应 DTO 由上层应用服务负责组装
+// ########################################################################
 public interface ProductRepository extends JpaRepository<Product, UUID> {
 
+    /**
+     * 消费者商品搜索：只查询 ACTIVE 商品，且商品至少有一个有库存的 ACTIVE 规格。
+     *
+     * <p>这里写的是 JPQL（面向 Java 实体 Product 的查询），Spring Data JPA 会将其转换为 SQL。
+     * 下面四个业务条件分别对应：
+     * 1. 商品状态有效，并且至少一个规格可售且有货；
+     * 2. 有搜索词时匹配标题或描述；
+     * 3. 有分类时匹配分类；
+     * 4. 有游标时只取下一页数据。
+     *
+     * <p>调用位置：CatalogService.searchConsumerProducts 中的 productRepository.searchSellable。
+     * Pageable 由调用方传入，用于限制每次返回条数。
+     */
     @Query("""
             select p from Product p
             where p.status = :status

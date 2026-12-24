@@ -203,11 +203,13 @@ public class StagedChangeService {
             String rawIdempotencyKey, String note, boolean approve) {
         IdempotencyKeys.require(rawIdempotencyKey);
         String decisionNote = sanitizeNote(note);
+        // 行锁将同一变更的并发审批串行化，后续状态判断和应用不会互相穿插。
         StagedChange change = stagedChangeRepository.findByIdForUpdate(changeId)
                 .orElseThrow(StagedChangeService::changeNotFound);
         if (!change.getMerchantId().equals(merchantId)) {
             throw changeNotFound();
         }
+        // 相同决定已完成时直接返回，重试不会产生第二次业务修改。
         if (approve && change.getStatus() == StagedChangeStatus.APPLIED) {
             return toDetail(change);
         }
@@ -223,6 +225,13 @@ public class StagedChangeService {
             stagedChangeRepository.save(change);
             throw new ChangeExpiredException();
         }
+        // ########################################################################
+        // 审批决定分支：根据人工决定应用或拒绝变更
+        // 到达条件：变更仍处于 PENDING 且未过期，并已完成当前主体权限检查
+        // 批准路径：调用 apply 应用目标变更，再记录 APPLIED 状态和审批审计信息
+        // 拒绝路径：只标记 REJECTED，不执行目标业务数据的修改
+        // ########################################################################
+        // apply 会再次校验目标版本；业务修改、审批审计和事件写入共享当前事务。
         if (approve) {
             apply(change, now);
             change.markApplied(merchantId, now, decisionNote);
@@ -238,6 +247,7 @@ public class StagedChangeService {
         ChangePayload payload = payloadParser.parse(change.getChangeType(), change.getProposedPayload());
         switch (change.getChangeType()) {
             case PRODUCT_UPDATE -> {
+                // 只有批准后的申请才会进入这里，并调用 ProductAdminService.updateProduct。
                 int baseVersion = requireBaseVersion(change);
                 ChangePayload.ProductUpdate product = (ChangePayload.ProductUpdate) payload;
                 productAdminService.updateProduct(

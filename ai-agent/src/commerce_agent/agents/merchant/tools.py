@@ -302,6 +302,7 @@ async def create_staged_change(ctx: ToolContext, args: CreateChangeArgs) -> Tool
         )
 
     if args.targetId is not None:
+        # 强制先读后写：目标必须出现在本轮工具已读取的上下文中，避免凭模型记忆提交旧版本。
         target_seen = str(args.targetId) in ctx.seen_marketing
         if change_type in _PRODUCT_TARGET_TYPES:
             target_seen = str(args.targetId) in ctx.seen_products
@@ -313,6 +314,7 @@ async def create_staged_change(ctx: ToolContext, args: CreateChangeArgs) -> Tool
                 "提交变更前必须先读取目标及其当前版本（商品/规格/促销或活动）。",
             )
 
+    # 幂等键、主体和当前版本一并交给 Spring Boot，由业务事实源做最终裁决。
     body = args.model_dump(mode="json")
     idempotency_key = idempotency_key_for(ctx, "create_staged_change", body)
     change = await ctx.backend.create_change(
