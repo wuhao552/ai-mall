@@ -226,7 +226,6 @@ pnpm dev:demo
 ├── AGENTS.md                Agent 协作规则与硬性边界
 ├── start.sh                 Linux/WSL 一键启动 Spring Boot、AI 服务和双前端
 ├── README.md
-└── 参考项目-commerce-agents/ 只读参考实现（不参与构建，已被 .gitignore 排除）
 ```
 
 - 后端启动、接口、环境变量与已知限制：[`backend/README.md`](backend/README.md)
@@ -257,4 +256,4 @@ pnpm dev:demo
 
 ## 参考项目
 
-[`参考项目-commerce-agents/`](参考项目-commerce-agents/README.md) 是 Anthropic 的公开参考实现，仅作为设计参考保留，不参与本项目的构建，也不在本项目中修改。
+本项目在架构与交互设计上参考了 Anthropic 公开的 [commerce-agents](https://github.com/anthropics/commerce-agents) 项目；具体实现、数据模型与接口契约均针对本系统独立设计，与参考项目相互独立。
